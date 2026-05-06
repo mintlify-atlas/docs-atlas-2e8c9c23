@@ -1,0 +1,156 @@
+---
+title: "Nue CLI Commands: serve, build, preview, create"
+description: "Complete reference for all Nue CLI commands — start the dev server, build for production, preview your site locally, and scaffold new projects from templates."
+---
+
+The Nue CLI is the single entry point for every phase of development. You run it with `nue` followed by an optional command name. If you omit the command, Nue defaults to `serve`, starting the development server immediately. All commands accept the global flags documented in [CLI options](/cli/options).
+
+## serve / dev
+
+Start the local development server with universal hot reload.
+
+Running `nue` with no arguments is identical to `nue serve` or `nue dev` — all three forms start the same process.
+
+```bash
+# All three are equivalent
+nue
+nue serve
+nue dev
+```
+
+The server watches your project root for changes and broadcasts updates to the browser without a full page reload. Every asset type triggers hot reload: Markdown content, CSS, HTML layouts, YAML data files, and Nue components.
+
+```bash
+# Start on the default port
+nue
+
+# Start on a custom port
+nue serve --port 3000
+
+# Suppress server output
+nue serve --silent
+```
+
+<Note>
+  The port can also be set in `site.yaml` via the `port` key. The `--port` flag takes precedence over the config file value.
+</Note>
+
+## build
+
+Build the entire project for production and write the output to `.dist/`.
+
+```bash
+nue build
+```
+
+The build command sets `is_prod: true` in the site configuration, which your templates can use to toggle production-only behaviour such as analytics scripts or minified asset paths. It also generates `sitemap.xml` and `feed.xml` when those features are enabled in `site.yaml`.
+
+**Filtering by file type**
+
+Pass one or more file-extension patterns after `build` to rebuild only the matching files. This is useful for incremental workflows or CI pipelines where only certain asset types have changed.
+
+```bash
+# Rebuild only Markdown and CSS files
+nue build .md .css
+
+# Rebuild only TypeScript files
+nue build .ts
+```
+
+**Additional flags**
+
+```bash
+# Preview what would be built without writing any files
+nue build --dry-run
+
+# Remove the .dist/ directory before building
+nue build --clean
+
+# Print each file as it is processed
+nue build --verbose
+
+# Rebuild Nue runtime files (rarely needed)
+nue build --init
+```
+
+<Tip>
+  Use `--dry-run` to audit which files will be included in a build before committing to a full rebuild.
+</Tip>
+
+## preview
+
+Serve the production build from `.dist/` so you can verify the output before deploying.
+
+```bash
+nue preview
+```
+
+The preview server requires a completed build. If `.dist/index.html` does not exist, Nue will print an error and exit. Run `nue build` first.
+
+```bash
+# Build and then preview
+nue build
+nue preview
+
+# Preview on a specific port (default is 4040)
+nue preview --port 8080
+```
+
+<Note>
+  The preview server serves files directly from `.dist/` and does not watch for changes. It mirrors production behaviour as closely as possible, including custom 404 pages.
+</Note>
+
+## create
+
+Scaffold a new project from an official starter template.
+
+```bash
+nue create <template-name>
+```
+
+Available templates:
+
+| Template  | Description                                    |
+| --------- | ---------------------------------------------- |
+| `minimal` | Bare-bones starting point with minimal markup  |
+| `blog`    | A content-focused blog with Nuemark and layouts |
+| `full`    | A full site with content, components, and styles |
+| `spa`     | A single-page application starter              |
+
+<Steps>
+  <Step title="Choose a template">
+    Pick the template that matches your project type. Use `blog` for content-heavy sites, `spa` for dynamic applications, and `minimal` if you want to build from scratch.
+
+    ```bash
+    nue create blog
+    ```
+  </Step>
+  <Step title="Enter the project directory">
+    Nue creates a directory with the template name. Change into it:
+
+    ```bash
+    cd blog
+    ```
+  </Step>
+  <Step title="Start the dev server">
+    Run Nue with no arguments to start developing immediately:
+
+    ```bash
+    nue
+    ```
+  </Step>
+</Steps>
+
+**Specifying an output directory**
+
+By default, `create` uses the template name as the directory. You can override this by passing a second positional argument:
+
+```bash
+nue create minimal my-project
+```
+
+This downloads the `minimal` template and extracts it into `my-project/` instead.
+
+<Tip>
+  If a directory with the template name already exists, `create` will exit without overwriting it.
+</Tip>

@@ -1,0 +1,288 @@
+---
+title: "Migrate from React to Nue: HTML-First Approach"
+description: "Replace JSX component trees and virtual DOM overhead with HTML-first UI assembly, plain CSS, and direct DOM operations — no build toolchain required."
+---
+
+React built an entire programming model around JavaScript functions that return markup. Nue starts from the opposite direction: your UI is an HTML document tree with data bindings attached, and JavaScript is imported only where business logic demands it. If you have been writing React, this page maps what you already know onto Nue's equivalents and shows you what to drop entirely.
+
+## Mindset shift
+
+The core difference is architectural. In React, everything — structure, behavior, even styling — flows through JavaScript. Components are functions, composition is import chains, and the browser never sees your actual HTML until React builds a virtual DOM and reconciles it.
+
+In Nue, the document tree is primary. HTML expresses structure. CSS handles presentation. JavaScript modules carry business logic. Nue adds the dynamic pieces — data bindings, event listeners, reactive expressions — directly to HTML rather than wrapping HTML in JavaScript.
+
+| React approach | Nue approach |
+|---|---|
+| JavaScript functions returning JSX | HTML files with Nue data-binding syntax |
+| Composition via JS imports and component trees | HTML-first assembly with layout files |
+| CSS Modules or styled-components | Plain CSS files with app-level scoping |
+| `props` passed through the component tree | HTML attributes and data bindings |
+| `useEffect` for side effects | Native DOM events, `:onmount` |
+| Virtual DOM reconciliation | Direct DOM operations |
+| `useState` / `useReducer` | Nuestate URL-first state |
+
+## Concept mapping
+
+### Components: JSX → Nue HTML
+
+A React component is a JavaScript function. A Nue component is an HTML file. The browser-visible markup lives directly in the file, not inside a `return` statement.
+
+<Tabs>
+  <Tab title="React (JSX)">
+    ```jsx
+    function ContactForm({ onSuccess }) {
+      async function handleSubmit(e) {
+        e.preventDefault()
+        await fetch('/api/contact', {
+          body: new FormData(e.target),
+          method: 'POST',
+        })
+        onSuccess()
+      }
+
+      return (
+        <form onSubmit={handleSubmit}>
+          <input type="email" name="email" required />
+          <textarea name="message" minLength={10} required />
+          <button type="submit">Send</button>
+        </form>
+      )
+    }
+    ```
+  </Tab>
+  <Tab title="Nue (HTML)">
+    ```html
+    <!-- form with native validation -->
+    <form :onsubmit="submit">
+      <input type="email" name="email" required>
+      <textarea name="message" minlength="10" required></textarea>
+      <button>Send</button>
+
+      <script>
+        async submit(e) {
+          await fetch('/api/contact', {
+            body: new FormData(e.target),
+            method: 'POST'
+          })
+          success.showPopover()
+        }
+      </script>
+    </form>
+
+    <!-- native dialog for success -->
+    <dialog id="success" popover>
+      <h2>Message sent!</h2>
+      <button popovertarget="success">Close</button>
+    </dialog>
+    ```
+  </Tab>
+</Tabs>
+
+The Nue version uses native HTML form validation (`required`, `minlength`) and the browser's built-in `popover` API. There is no virtual DOM, no synthetic event system, and no JSX transform — the HTML you write is the HTML the browser renders.
+
+### State management: useState → Nuestate
+
+React's `useState` keeps state local to a component tree and requires manual wiring to share it across components. Nuestate puts state in the URL by default, so bookmarking, sharing, and browser navigation work automatically without extra code.
+
+<Tabs>
+  <Tab title="React (useState)">
+    ```jsx
+    import { useState, useEffect } from 'react'
+
+    function SearchPage() {
+      const [query, setQuery] = useState('')
+      const [results, setResults] = useState([])
+
+      useEffect(() => {
+        if (query) fetchResults(query).then(setResults)
+      }, [query])
+
+      return (
+        <input
+          value={query}
+          onChange={e => setQuery(e.target.value)}
+          placeholder="Search..."
+        />
+      )
+    }
+    ```
+  </Tab>
+  <Tab title="Nue (Nuestate)">
+    ```javascript
+    // state.js — import anywhere in your app
+    import { state } from 'state'
+
+    state.setup({
+      query: ['search'],
+    })
+
+    state.on('search', async (changes) => {
+      const results = await fetchResults(changes.search)
+      state.results = results
+    })
+    ```
+
+    ```html
+    <!-- search component -->
+    <input
+      value="{ state.search }"
+      :oninput="state.search = $event.target.value"
+      placeholder="Search...">
+    ```
+  </Tab>
+</Tabs>
+
+With Nuestate, `state.search = 'shoes'` updates the URL to `?search=shoes` automatically. The user can bookmark the search, share the URL, and use the browser back button — none of which you get from `useState` without extra code.
+
+### Styling: CSS Modules → plain CSS
+
+React encourages co-locating styles with components through CSS Modules or styled-components. Nue treats CSS as a first-class layer with no JavaScript dependency.
+
+<Tabs>
+  <Tab title="React (CSS Modules)">
+    ```jsx
+    import styles from './Button.module.css'
+
+    function Button({ children }) {
+      return <button className={styles.button}>{children}</button>
+    }
+    ```
+
+    ```css
+    /* Button.module.css */
+    .button {
+      background: var(--color-primary);
+      border-radius: 4px;
+      padding: 0.5rem 1rem;
+    }
+    ```
+  </Tab>
+  <Tab title="Nue (plain CSS)">
+    ```html
+    <!-- button.html -->
+    <button>{ label }</button>
+    ```
+
+    ```css
+    /* Scoped to this app automatically */
+    button {
+      background: var(--color-primary);
+      border-radius: 4px;
+      padding: 0.5rem 1rem;
+    }
+    ```
+  </Tab>
+</Tabs>
+
+Global design tokens live in `@shared/` and are available across your entire project. App-level styles are scoped automatically. You never need `className` juggling or a CSS-in-JS runtime.
+
+### Side effects: useEffect → native DOM events
+
+`useEffect` is React's escape hatch to the real DOM. In Nue, you are already working with the real DOM, so native events handle what `useEffect` would otherwise manage. Use `:onmount` for initialization logic that needs to run when a component is first inserted.
+
+<Tabs>
+  <Tab title="React (useEffect)">
+    ```jsx
+    import { useEffect, useRef } from 'react'
+
+    function Map({ coordinates }) {
+      const ref = useRef(null)
+
+      useEffect(() => {
+        const map = initMap(ref.current, coordinates)
+        return () => map.destroy()
+      }, [coordinates])
+
+      return <div ref={ref} />
+    }
+    ```
+  </Tab>
+  <Tab title="Nue (:onmount)">
+    ```html
+    <div :onmount="init"></div>
+
+    <script>
+      init(self, root) {
+        this.map = initMap(root, this.coordinates)
+      }
+    </script>
+    ```
+
+    The `onmount` method receives the component instance and the mounted DOM root as arguments. Use `this.root` to reference the DOM element after mounting.
+  </Tab>
+</Tabs>
+
+## Bundle size
+
+One of the most immediate differences is what ends up on disk.
+
+| | React app | Nue |
+|---|---|---|
+| Installation size | 500MB+ node_modules | 1MB global install |
+| Runtime sent to browser | 40–130KB (React + ReactDOM) | No framework runtime |
+| Configuration required | webpack/Vite config, Babel, ESLint | None |
+| Requires Bun | No | Yes (Bun ≥ 1.2.2) |
+
+<Note>
+Nue requires [Bun](https://bun.sh) as its runtime. Install it with `curl -fsSL https://bun.sh/install | bash` before proceeding.
+</Note>
+
+## What stays the same
+
+You do not need to rewrite everything. The three web fundamentals work the same way in Nue as they do anywhere else:
+
+- **JavaScript** for business logic — pure ES modules, no JSX, no compiler needed
+- **CSS** for styling — standard cascade, custom properties, and media queries
+- **HTML** for structure — semantic elements, native form validation, built-in browser APIs
+
+The difference is that Nue keeps these three things separate rather than merging them inside component files.
+
+## Migration steps
+
+<Steps>
+  <Step title="Install Nue globally">
+    Install nuekit with Bun:
+    ```bash
+    bun install --global nuekit
+    ```
+  </Step>
+  <Step title="Separate your concerns">
+    For each React component, identify what belongs where:
+    - **Content and structure** → `.html` file with Nue syntax or `.md` file with Nuemark
+    - **Business logic** → pure `.js` modules (no JSX)
+    - **Styling** → standalone `.css` files
+  </Step>
+  <Step title="Rewrite components as HTML files">
+    Convert JSX components to `.html` files using Nue's data-binding syntax. Replace `className` with `class`, `onClick` with `:onclick`, and `useState` with Nuestate imports.
+  </Step>
+  <Step title="Move CSS to standalone files">
+    Extract styles from CSS Modules and styled-components into plain `.css` files. Place shared design tokens in `@shared/` for global availability.
+  </Step>
+  <Step title="Replace state management">
+    Replace `useState`/`useReducer`/Redux with Nuestate. Define which state lives in the URL path, query string, session, or local storage using `state.setup()`.
+  </Step>
+  <Step title="Configure with site.yaml">
+    Replace any `next.config.js` or Vite config with a `site.yaml` file at the project root. Most projects need no configuration at all to start.
+  </Step>
+</Steps>
+
+<Tip>
+Start by migrating a single, self-contained page rather than converting the whole application at once. A contact form or a search page is a good candidate because the logic is isolated and easy to verify.
+</Tip>
+
+## Next steps
+
+<CardGroup cols={2}>
+  <Card title="Nuedom overview" icon="code" href="/packages/nuedom/overview">
+    Learn the full Nue HTML syntax: bindings, loops, conditionals, and component composition.
+  </Card>
+  <Card title="Nuestate overview" icon="arrows-rotate" href="/packages/nuestate/overview">
+    Understand URL-first state management and how to configure where state lives.
+  </Card>
+  <Card title="Project structure" icon="folder" href="/concepts/project-structure">
+    See how Nue organizes content, layouts, and design across a project.
+  </Card>
+  <Card title="Single-page apps" icon="window-maximize" href="/concepts/single-page-apps">
+    Build dynamic SPAs with HTML-first components and reactive state.
+  </Card>
+</CardGroup>

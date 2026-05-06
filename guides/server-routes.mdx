@@ -1,0 +1,163 @@
+---
+title: "Server Routes: Edge Worker Runtime for Nue Sites"
+description: "Write server-side route handlers in an edge-compatible worker environment, configure the server directory, and use proxy mode for remote backends."
+---
+
+Nue's server-side layer runs your backend code in an environment that mimics edge runtime APIs — the same request/response model used by Cloudflare Workers, Vercel Edge Functions, and similar platforms. You write standard `fetch`-style handlers, and Nue's dev server dispatches matching requests to them alongside the static asset pipeline. This separation means your server code is independently portable and you can develop it locally against the same API surface you deploy to.
+
+<Note>
+  The user server is a separate process from the Nue development server. The Nue dev server (`tools/server.js`) handles asset serving and hot reloading; the user server (`server/`) handles your application's HTTP routes. They are integrated during development but are architecturally distinct.
+</Note>
+
+## Server directory
+
+By default, Nue looks for server code in `@shared/server/`. You can change this with the `server.dir` option in `site.yaml`:
+
+```yaml
+# site.yaml
+server:
+  dir: "@shared/server"
+```
+
+The directory is excluded from the asset build pipeline — its contents are never served as static files. The entry point Nue loads is `index.js` inside that directory.
+
+## Writing route handlers
+
+Server routes are defined using the `nue-edgeserver` package's `routes` API. Your `index.js` registers handlers and Nue's worker runtime dispatches requests to them:
+
+```js
+// @shared/server/index.js
+import { get, post, put, del } from 'nue-edgeserver'
+
+get('/api/hello', async (req, env) => {
+  return new Response(JSON.stringify({ message: 'Hello' }), {
+    headers: { 'Content-Type': 'application/json' }
+  })
+})
+
+post('/api/items', async (req, env) => {
+  const body = await req.json()
+  const item = await env.items.create(body)
+  return new Response(JSON.stringify(item), { status: 201 })
+})
+```
+
+The `env` parameter receives the data models loaded from the `@shared/server/data/` directory. Each `.json` file in that directory is loaded as a model named after the file (e.g. `items.json` becomes `env.items`). The `users` model receives additional `login`, `logout`, and `authenticate` methods.
+
+## Worker environment
+
+The `createWorker` function in `server/worker.js` sets up the local edge runtime. When the server starts:
+
+<Steps>
+  <Step title="Import entry point">
+    Nue clears the route registry and imports your `@shared/server/index.js`. Any route handler registrations happen at module load time.
+  </Step>
+  <Step title="Load data models">
+    If a `data/` directory exists inside the server directory, Nue reads all `.json` files and creates in-memory models from them. These are passed to handlers as `env`.
+  </Step>
+  <Step title="Handle requests">
+    Incoming requests are matched against the registered routes. The `matches` function from `nue-edgeserver` checks the HTTP method and path. On a match, the request is forwarded to your handler with Cloudflare-compatible headers injected.
+  </Step>
+</Steps>
+
+### Simulated Cloudflare headers
+
+To make local development match a Cloudflare Workers deployment as closely as possible, the worker runtime injects the following headers on every request:
+
+```
+cf-ipcountry        cf-ipcity          cf-ipcontinent
+cf-iplongitude      cf-iplatitude      cf-region
+cf-region-code      cf-metro-code      cf-postal-code
+cf-timezone         cf-ray             cf-visitor
+cf-connecting-ip    cf-request-id      cf-cache-status
+cf-edge-request-id  cf-worker
+```
+
+Your handlers can read these headers from `req.headers` the same way they would in a real Cloudflare Worker deployment.
+
+## Reloadable server
+
+When `server.reload` is set to a truthy value, the worker re-imports your `index.js` on every request. This enables hot reloading of server code during development without restarting the dev server:
+
+```yaml
+# site.yaml
+server:
+  dir: "@shared/server"
+  reload: true
+```
+
+<Warning>
+  Reloadable mode adds a cache-busting query parameter to the import path on every request. This carries a small performance cost and should not be used in production builds.
+</Warning>
+
+## Proxy mode
+
+Instead of running a local worker, you can proxy server requests to a remote URL. This is useful for testing your frontend against a live staging or production backend:
+
+```yaml
+# site.yaml
+server:
+  url: https://api.staging.example.com
+  routes:
+    - /api/
+    - /auth/
+```
+
+When `server.url` is set, `getServer` creates a proxy instead of a worker. Requests whose path starts with any of the `routes` prefixes are forwarded to the remote URL with the original method, headers, and body. Requests that do not match any prefix are returned to the Nue dev server's normal asset pipeline.
+
+```js
+// From server/index.js
+export async function getServer(opts = {}) {
+  return opts.url ? createProxy(opts) : await createWorker(opts)
+}
+```
+
+## Integration with the dev server
+
+The `serve` function in `cmd/serve.js` wires the user server into the Nue dev server:
+
+```js
+// From cmd/serve.js
+const handler = await getServer(conf?.server)
+
+const server = createServer({ port, handler }, (url, params) =>
+  onServe(url, assets, { params, conf })
+)
+```
+
+The `handler` is called first for every incoming request. If it returns a response (non-null), that response is sent to the client. If it returns `null` — either because no route matched or because the server is not configured — the request falls through to `onServe`, which handles static assets, SPAs, and generated XML.
+
+This means server routes and static assets share a single port during development. There is no CORS configuration to manage and no separate backend server to start.
+
+## Data directory and models
+
+The `@shared/server/data/` directory holds seed data for development. Each `.json` file is a flat array of records:
+
+```json
+// @shared/server/data/items.json
+[
+  { "name": "First item", "active": true },
+  { "name": "Second item", "active": false }
+]
+```
+
+Nue wraps each file in a model with `create`, `getAll`, `get`, and `size` methods. The `users.json` file is treated specially and also receives `login`, `logout`, and `authenticate` methods backed by a persisted session store at `.nue/sessions.json`.
+
+<Note>
+  Data models use in-memory storage during development. Changes made via handlers are not written back to the `.json` seed files. Sessions are persisted to `.nue/sessions.json` so they survive server restarts.
+</Note>
+
+<CardGroup cols={2}>
+  <Card title="Configuration" icon="sliders" href="/guides/configuration">
+    Set server.dir, server.url, and server.reload in site.yaml.
+  </Card>
+  <Card title="Routing" icon="route" href="/guides/routing">
+    See how server routes integrate with the dev server request pipeline.
+  </Card>
+  <Card title="Project structure" icon="folder" href="/concepts/project-structure">
+    Understand where @shared/server fits in the directory layout.
+  </Card>
+  <Card title="CLI commands" icon="terminal" href="/cli/commands">
+    Start the dev server and watch for changes with nue dev.
+  </Card>
+</CardGroup>

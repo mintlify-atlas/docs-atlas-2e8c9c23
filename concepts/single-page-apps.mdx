@@ -1,0 +1,170 @@
+---
+title: "Single-Page Apps in Nue: Dynamic HTML Components"
+description: "Build SPAs with Nuedom's HTML-first components, URL-first state management via Nuestate, client-side routing, and universal hot module replacement."
+---
+
+A single-page application (SPA) in Nue is a project where the browser renders one HTML shell and dynamically swaps content in and out as the user navigates. Instead of shipping a JavaScript-heavy component tree, Nue SPAs are built from standard HTML extended with reactive expressions via **Nuedom** — and managed with URL-first state from **Nuestate**. The result is an application that behaves like a modern SPA but weighs a fraction of what React or Vue would produce.
+
+## SPA entry point
+
+An SPA starts with an `index.html` file that carries a `<!doctype dhtml>` declaration. The `dhtml` doctype tells Nue this file is a dynamic HTML entry point — it will be compiled to JavaScript and mounted in the browser rather than rendered to static HTML on the server.
+
+```html
+<!doctype dhtml>
+
+<script>
+  import { state } from 'state'
+  state.setup({ route: '/:id', autolink: true })
+</script>
+
+<body>
+  <main>
+    <article/>
+  </main>
+
+  <script>
+    state.on('id', ({ id }) => {
+      this.mount(id ? 'user' : 'users', 'article')
+    })
+
+    mounted() {
+      state.init()
+    }
+  </script>
+</body>
+```
+
+The `state.setup()` call configures client-side routing: `route: '/:id'` maps the URL path to a state variable, and `autolink: true` intercepts `<a href>` clicks site-wide so navigation happens without full-page reloads.
+
+<Note>
+The `state` module is available as a bare specifier because Nue automatically adds `"state": "/@nue/state.js"` to the page's import map when a `dhtml` entry point is rendered.
+</Note>
+
+## How components are assembled
+
+Component files that should be part of an SPA declare `<!doctype dhtml lib>`. Nue walks the dependency tree of the entry point and collects all `dhtml lib` files into the compiled JavaScript bundle. Files that declare `<!doctype html lib>` (without `dhtml`) contain server-rendered layout components and are handled separately.
+
+```html
+<!doctype dhtml lib>
+
+<script>
+  import { state } from 'state'
+</script>
+
+<!-- user detail view -->
+<article :is="user">
+  <h1>{ name || email }</h1>
+
+  <dl>
+    <dt>Country</dt><dd>{ country }</dd>
+    <dt>Email</dt><dd>{ email }</dd>
+    <dt>Status</dt><dd><span class="status {status}">{ status }</span></dd>
+  </dl>
+
+  <script>
+    state.on('id', async ({ id }) => {
+      if (!id) return
+      const user = await fetch(`/users/${id}`).then(r => r.json())
+      this.update(user)
+    })
+  </script>
+</article>
+```
+
+The `this.mount(name, target)` method on the root component mounts a named child component into a CSS selector, enabling view switching without a router library.
+
+<Tip>
+Components share the same `state` instance. Any component can read from or write to state, and all components subscribed to a state key will re-render when it changes.
+</Tip>
+
+## State management with Nuestate
+
+Nuestate stores application state in the URL by default. This means bookmarking, sharing, and browser back/forward navigation work correctly without any extra synchronization code.
+
+```javascript
+import { state } from 'state'
+
+// Route parameters update the URL path
+state.setup({
+  route: '/app/:section/:id',
+  query: ['search', 'filter', 'page'],
+  session: ['user', 'preferences'],
+  local: ['theme', 'language']
+})
+
+// Writing state updates the URL automatically
+state.section = 'products'   // URL: /app/products
+state.search  = 'shoes'      // URL: /app/products?search=shoes
+```
+
+State changes trigger component re-renders via the `state.on()` listener API:
+
+```javascript
+state.on('search filter', async (changes) => {
+  const results = await fetchResults(changes.search, changes.filter)
+  state.results = results
+})
+```
+
+You can bind state directly to HTML inputs:
+
+```html
+<input value="{ state.search }" :oninput="state.search = $event.target.value">
+```
+
+## Client-side routing
+
+Routing in a Nue SPA is driven by Nuestate. The `route` option in `state.setup()` defines a URL pattern with named segments. When the URL changes — either through `<a href>` navigation (with `autolink: true`) or via `history.pushState` — the matching route parameters are written into state, and any `state.on()` listener that references those parameters fires.
+
+```javascript
+state.setup({ route: '/:id', autolink: true })
+
+state.on('id', ({ id }) => {
+  this.mount(id ? 'user' : 'users', 'article')
+})
+```
+
+<Warning>
+`autolink: true` intercepts all same-origin `<a href>` clicks whose `href` matches the configured route pattern. Links with a different origin, or links whose `href` does not match the route pattern, are not intercepted and trigger normal full-page navigation.
+</Warning>
+
+## System files served at `/@nue/`
+
+Nue automatically serves a set of system JavaScript files under the `/@nue/` path. These are added to the `<head>` of your pages as `<script type="module">` tags:
+
+| File | Purpose |
+|---|---|
+| `/@nue/nue.js` | Nuedom runtime — mounts and updates dynamic HTML components |
+| `/@nue/state.js` | Nuestate — URL-first state management |
+| `/@nue/mount.js` | Client-side component mounting for server-rendered pages |
+| `/@nue/transitions.js` | View transition support (when `site.view_transitions: true`) |
+| `/@nue/hmr.js` | Hot module replacement client (development only) |
+| `/@nue/error.js` | Development error overlay (development only) |
+
+In production builds, `error.js` and `hmr.js` are excluded automatically.
+
+## Hot module replacement
+
+During development, Nue broadcasts file change events over a WebSocket connection. The `hmr.js` client listens for these events and applies updates without reloading the page:
+
+- **CSS changes** — stylesheets are swapped in place with zero flicker.
+- **Component changes** — the updated component is re-compiled and re-mounted.
+- **Data changes** — updated YAML/JSON is pushed and the page re-renders.
+- **Config changes** — `site.yaml` updates are applied to the running server immediately.
+
+HMR works for content, layouts, data, components, and configuration in a single unified system — there is no separate hot-reload configuration for styles versus scripts.
+
+<CardGroup cols={2}>
+  <Card title="Nuedom overview" icon="code" href="/packages/nuedom/overview">
+    The HTML-first component model: syntax, lifecycle, and DOM operations.
+  </Card>
+  <Card title="Nuedom components" icon="puzzle" href="/packages/nuedom/components">
+    Built-in directives, event handling, and reactive expressions.
+  </Card>
+  <Card title="Nuestate overview" icon="arrow-left-right" href="/packages/nuestate/overview">
+    URL-first state management: setup, routing, and session storage.
+  </Card>
+  <Card title="Nuestate API" icon="terminal" href="/packages/nuestate/api">
+    Complete API reference for state.setup(), state.on(), and state.init().
+  </Card>
+</CardGroup>

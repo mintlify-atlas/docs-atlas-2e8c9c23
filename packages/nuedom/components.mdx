@@ -1,0 +1,243 @@
+---
+title: "Writing Nue HTML Components: Syntax and Patterns"
+description: "Learn the full Nue component syntax: dynamic expressions, event listeners, conditional rendering, loops, composition, and isomorphic component patterns."
+---
+
+Nue components are HTML files extended with a small set of dynamic attributes and expression syntax. The goal is to stay as close to standard HTML as possible while adding the minimum needed for data binding, event handling, and component composition. If you already know HTML, you already know most of Nue's component syntax.
+
+## Basic Structure
+
+A Nue component is an HTML element at the top level of a template file. Text content supports `{expression}` interpolation, and behavior is added through `:on*` event attributes and a `<script>` block inside the component:
+
+```html
+<article>
+  <h1>{ title }</h1>
+  <p>{ body }</p>
+</article>
+```
+
+Variables referenced inside `{ }` come from the component's data context — either passed in as props or defined in the component's `<script>` block.
+
+## Dynamic Expressions
+
+Use curly braces to embed JavaScript expressions in text content:
+
+```html
+<div>
+  <p>Hello, { user.name }!</p>
+  <p>Items: { items.length }</p>
+  <p>Price: { (price * 1.2).toFixed(2) }</p>
+</div>
+```
+
+To render raw HTML instead of escaped text, use double braces:
+
+```html
+<div>{{ rawHtmlContent }}</div>
+```
+
+## Event Listeners
+
+Event handlers are added with `:on*` attributes — the colon prefix signals a dynamic binding, and the rest of the name is the standard DOM event name:
+
+```html
+<button :onclick="handleClick">Click me</button>
+<form :onsubmit="handleSubmit">...</form>
+<input :oninput="handleInput">
+```
+
+Handler functions are defined in a `<script>` block inside the component using a shorthand method syntax. Nuedom transforms these into `this.methodName = function()` bindings at compile time:
+
+```html
+<form :onsubmit="submit">
+  <input type="email" name="email" required>
+  <textarea name="message" minlength="10" required></textarea>
+  <button>Send</button>
+
+  <script>
+    async submit(e) {
+      await fetch('/api/contact', {
+        body: new FormData(e.target),
+        method: 'POST'
+      })
+    }
+  </script>
+</form>
+```
+
+<Note>
+  The `<script>` block lives inside the component element, not at the document level. Methods defined here have access to the component's data context via `this`.
+</Note>
+
+## Attribute Bindings
+
+Prefix any attribute with `:` to make its value a dynamic expression:
+
+```html
+<!-- Dynamic href -->
+<a :href="profileUrl">Profile</a>
+
+<!-- Dynamic class -->
+<div :class="isActive ? 'active' : ''">...</div>
+
+<!-- Conditional boolean attribute -->
+<button :disabled="isLoading">Submit</button>
+```
+
+Static attributes work exactly as in standard HTML — no special syntax needed:
+
+```html
+<input type="email" name="email" placeholder="you@example.com" required>
+```
+
+## Conditional Rendering
+
+Use `:if`, `:else-if`, and `:else` to conditionally render elements:
+
+```html
+<div>
+  <p :if="status == 'loading'">Loading...</p>
+  <p :else-if="status == 'error'">Something went wrong.</p>
+  <ul :else>
+    <li>Results appear here</li>
+  </ul>
+</div>
+```
+
+## Loops
+
+Use `:each` to iterate over arrays or objects:
+
+```html
+<ul>
+  <li :each="item in items">{ item.name }</li>
+</ul>
+```
+
+You can destructure with an index:
+
+```html
+<ol>
+  <li :each="(item, i) in items">{ i + 1 }. { item.title }</li>
+</ol>
+```
+
+## Component Composition
+
+A template file can contain multiple components. The first component is the root — additional components in the same file become part of its library and can be used by name as custom elements:
+
+```html
+<!-- product-card.html — two components in one file -->
+<article class="product-card">
+  <product-image :src="image" :alt="name" />
+  <h2>{ name }</h2>
+  <p>{ description }</p>
+</article>
+
+<figure class="product-image">
+  <img :src="src" :alt="alt">
+</figure>
+```
+
+The `<product-image>` tag in the first component refers to the second component defined in the same file.
+
+## Doctype and Component Classification
+
+Nuedom uses the `<!doctype>` declaration to classify components. This affects how `parseNue` and the build system treat the file:
+
+<Tabs>
+  <Tab title="Static HTML (SSR only)">
+    ```html
+    <!doctype html>
+
+    <article>
+      <h1>{ title }</h1>
+      <p>{ body }</p>
+    </article>
+    ```
+    No `<!doctype>` or `<!doctype html>` means a standard server-rendered component. The `is_dhtml` flag is `false` unless dynamic behavior is detected.
+  </Tab>
+  <Tab title="Dynamic HTML (SPA)">
+    ```html
+    <!doctype dhtml>
+
+    <div class="counter">
+      <p>Count: { count }</p>
+      <button :onclick="inc">+1</button>
+
+      <script>
+        inc() { this.count++ }
+      </script>
+    </div>
+    ```
+    The `dhtml` doctype marks the component as dynamic-only (client-side). The `is_dhtml` flag is `true`.
+  </Tab>
+  <Tab title="Isomorphic (html+dhtml)">
+    ```html
+    <!doctype html+dhtml>
+
+    <form :onsubmit="submit">
+      <input type="search" name="q" :value="query">
+      <button>Search</button>
+
+      <script>
+        submit(e) {
+          e.preventDefault()
+          this.query = new FormData(e.target).get('q')
+        }
+      </script>
+    </form>
+    ```
+    The `html+dhtml` doctype marks the component as usable in both SSR and client-side SPA contexts. Both `is_lib` and `is_dhtml` can be true depending on the component structure.
+  </Tab>
+</Tabs>
+
+## Library Components
+
+When every component in a file is a custom element (or the doctype ends with `lib`), the file is treated as a component library (`is_lib = true`). Library files are not rendered directly — they are included as dependencies for other components:
+
+```html
+<!doctype html lib>
+
+<!-- ui-kit.html — a library of reusable components -->
+<button class="btn">
+  <slot></slot>
+</button>
+
+<card-header>
+  <h2>{ title }</h2>
+  <p :if="subtitle">{ subtitle }</p>
+</card-header>
+```
+
+## Dynamic Detection
+
+Even without an explicit `dhtml` doctype, a component is automatically classified as dynamic (`is_dhtml = true`) when:
+
+- It has any `:on*` event handler attributes
+- Its `<script>` block contains an `import` statement
+
+```html
+<!-- Automatically dynamic — has event handlers -->
+<button :onclick="doSomething">Click</button>
+```
+
+## Slots
+
+Use `<slot>` as a placeholder for content passed in by a parent component:
+
+```html
+<card>
+  <h3>{ title }</h3>
+  <slot></slot>
+</card>
+```
+
+<CardGroup cols={2}>
+  <Card title="Nuedom Overview" href="/packages/nuedom/overview">
+    Server-side API reference and how Nuedom differs from React.
+  </Card>
+  <Card title="Design System" href="/concepts/design-system">
+    How components integrate with Nue's CSS-first design system approach.
+  </Card>
+</CardGroup>

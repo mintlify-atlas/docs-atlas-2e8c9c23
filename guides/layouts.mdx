@@ -1,0 +1,162 @@
+---
+title: "Page Layouts: Wrapping Content with HTML Components"
+description: "How Nue assembles full HTML pages from layout slot components, where those components live, how dependencies are resolved, and what the head renderer injects."
+---
+
+Every page Nue renders is assembled from two inputs: the content of the source file and a set of HTML layout components that wrap it. Layout components define structural regions of the page — banner, header, navigation, aside, footer — and Nue slots the rendered content into the correct position. You author these components once and reuse them across every page that depends on them, without any manual imports or explicit template inheritance.
+
+## The slot system
+
+The `renderSlots` function in `render/page.js` defines eight named slots that layout components can occupy. These slots are arranged in a fixed HTML hierarchy:
+
+```
+<html>
+  <head>
+    [head slot]
+  </head>
+  <body>
+    [banner slot]
+    [header slot]
+    [subheader slot]
+    <main>
+      [aside slot]
+      <article>
+        [pagehead slot]
+        [content]
+        [pagefoot slot]
+      </article>
+      [beside slot]
+    </main>
+    [footer slot]
+    [bottom slot]
+  </body>
+</html>
+```
+
+Each slot is filled by a Nue component whose tag name matches the slot name. If no component with that name exists among the page's dependencies, the slot is left empty. A slot can be suppressed entirely for a specific page by setting the slot's name to `false` in the page's front matter (for example, `aside: false`).
+
+The `scope` data property can change the wrapping level: setting `scope: article` renders content directly without the `<article>` wrapper; `scope: main` skips the `<main>` wrapper; `scope: body` renders content directly inside `<body>`.
+
+## Writing a layout component
+
+Layout components are standard Nue template files (`.html`). A component's tag name determines which slot it occupies:
+
+```html
+<!-- @shared/ui/header.html -->
+<header>
+  <nav>
+    <a href="/">{ site.title }</a>
+    <ul>
+      <li :each="link in site.links">
+        <a href="{ link.url }">{ link.label }</a>
+      </li>
+    </ul>
+  </nav>
+</header>
+```
+
+```html
+<!-- @shared/ui/footer.html -->
+<footer>
+  <p>© { new Date().getFullYear() } { site.title }</p>
+</footer>
+```
+
+A component file may contain multiple named components. Any file whose parsed AST has `is_lib: true` is treated as a component library — its components are available but the file itself is not rendered as a page.
+
+## Where layout files live
+
+Nue resolves layout dependencies hierarchically based on the page's path. The `listDependencies` function in `deps.js` and the `getDeps` helper in `asset.js` determine which files are available to a given page:
+
+**Global scope (root-level files)** — Any `.html`, `.css`, `.js`, `.ts`, or `.yaml` file at the project root is available to every page.
+
+**`@shared/` directory** — Files in `@shared/data/`, `@shared/design/`, and `@shared/ui/` are automatically included for all pages. This is the right place for site-wide layout components, global stylesheets, and shared data.
+
+**App-level scope** — Files in the same directory as the page, or in a `ui/` subdirectory of any ancestor directory, are included for that page and its siblings. This enables per-section layouts without affecting other parts of the site.
+
+```
+project/
+├── @shared/
+│   └── ui/
+│       ├── header.html     ← available everywhere
+│       └── footer.html     ← available everywhere
+├── blog/
+│   ├── ui/
+│   │   └── post-card.html  ← available to blog/ pages only
+│   ├── app.yaml
+│   └── index.md
+└── site.yaml
+```
+
+<Note>
+  The `@shared/lib/`, `@shared/app/`, and `@shared/server/` directories are **not** auto-included. Files there must be explicitly referenced or are used only by the server runtime.
+</Note>
+
+## Head rendering
+
+The `renderHead` function in `render/head.js` builds the contents of the `<head>` element. It is called once per page render and injects the following, in order:
+
+1. **`<title>`** — from the page's `title` data field, optionally processed through `title_template` (e.g. `"%s — My Site"`).
+2. **`<link rel="icon">`** — when `favicon` is set in data.
+3. **Meta tags** — including `charset`, `viewport`, `description`, Open Graph tags (`og:title`, `og:description`, `og:image`), `author`, `robots`, `theme-color`, `generator`, and `article:published_time`.
+4. **CSS `@layer` declaration** — when `design.layers` is configured in `site.yaml`.
+5. **Stylesheets** — one `<link rel="stylesheet">` per CSS file in the dependency chain. In production with `design.inline_css: true`, all CSS is concatenated, minified, and emitted as a single `<style>` tag.
+6. **Import map** — when `import_map` is set in configuration.
+7. **Script tags** — one `<script type="module">` per `.js`/`.ts` file in the dependency chain (data files in `@shared/data/` are excluded).
+8. **System scripts** — `@nue/transitions.js` (view transitions), `@nue/mount.js` (client component mounting), and `@nue/hmr.js` (hot module replacement, dev only) are added as needed.
+9. **RSS link** — `<link rel="alternate" type="application/rss+xml">` when `rss.enabled` is true.
+
+The `head` slot lets a layout component add arbitrary content to `<head>`. Any component with tag name `head` will have its output injected directly into the `<head>` element.
+
+## Dependency resolution in detail
+
+Before a page renders, `asset.js` computes its full dependency set by calling `getDeps`, which in turn calls `listDependencies` from `deps.js` with the current `include` and `exclude` configuration. The resulting list drives three things:
+
+- Which layout components (`is_html`) are available to fill slots.
+- Which CSS files are linked or inlined.
+- Which JS/TS modules are included as `<script>` tags.
+
+The `config()` method on an asset reads the nearest `app.yaml` and merges it over the global configuration. The `include` and `exclude` fields in that merged configuration are then forwarded to `listDependencies`, giving you fine-grained control over which assets are available per application.
+
+## Example: section-specific layout
+
+```html
+<!-- docs/ui/docs-layout.html -->
+<header>
+  <a href="/">Home</a>
+  <a href="/docs">Docs</a>
+</header>
+
+<aside>
+  <nav>
+    <ul>
+      <li :each="page in pages">
+        <a href="{ page.url }">{ page.title }</a>
+      </li>
+    </ul>
+  </nav>
+</aside>
+```
+
+```yaml
+# docs/app.yaml
+content:
+  heading_ids: true
+```
+
+Because `docs/ui/docs-layout.html` is inside the `docs/ui/` directory, its `header` and `aside` components are available only to pages under `docs/`. The global header defined in `@shared/ui/` would need to be removed or excluded if you want `docs/` pages to use their own header exclusively.
+
+<CardGroup cols={2}>
+  <Card title="Project structure" icon="folder" href="/concepts/project-structure">
+    See how @shared and app directories fit into a Nue project.
+  </Card>
+  <Card title="Configuration" icon="sliders" href="/guides/configuration">
+    Use include/exclude in app.yaml to control which assets load per section.
+  </Card>
+  <Card title="Design system" icon="palette" href="/concepts/design-system">
+    Organise global styles and design tokens in @shared/design/.
+  </Card>
+  <Card title="Routing" icon="route" href="/guides/routing">
+    Understand how HTML files are served as pages or compiled components.
+  </Card>
+</CardGroup>

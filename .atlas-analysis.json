@@ -1,0 +1,117 @@
+{
+  "projectType": "framework",
+  "projectName": "Nue",
+  "projectDescription": "A minimalist web framework that replaces complex JavaScript toolchains with a clean separation of content, structure, and design — built around Markdown, semantic HTML, and CSS.",
+  "theme": "willow",
+  "primaryColor": "#11c0f3",
+  "lightColor": "#0d0d0d",
+  "darkColor": "#e0e9e9",
+  "navigation": {
+    "tabs": [
+      {
+        "tab": "Documentation",
+        "groups": [
+          {
+            "group": "Get Started",
+            "pages": [
+              "introduction",
+              "installation",
+              "quickstart"
+            ]
+          },
+          {
+            "group": "Core Concepts",
+            "pages": [
+              "concepts/project-structure",
+              "concepts/content-sites",
+              "concepts/single-page-apps",
+              "concepts/design-system"
+            ]
+          },
+          {
+            "group": "Building Sites",
+            "pages": [
+              "guides/configuration",
+              "guides/routing",
+              "guides/layouts",
+              "guides/data-collections",
+              "guides/server-routes"
+            ]
+          },
+          {
+            "group": "CLI Reference",
+            "pages": [
+              "cli/commands",
+              "cli/options"
+            ]
+          },
+          {
+            "group": "Migration",
+            "pages": [
+              "migration/from-react",
+              "migration/from-nextjs"
+            ]
+          }
+        ]
+      },
+      {
+        "tab": "Packages",
+        "groups": [
+          {
+            "group": "Nuemark",
+            "pages": [
+              "packages/nuemark/overview",
+              "packages/nuemark/syntax"
+            ]
+          },
+          {
+            "group": "Nuedom",
+            "pages": [
+              "packages/nuedom/overview",
+              "packages/nuedom/components"
+            ]
+          },
+          {
+            "group": "Nuestate",
+            "pages": [
+              "packages/nuestate/overview",
+              "packages/nuestate/api"
+            ]
+          },
+          {
+            "group": "Nueglow",
+            "pages": [
+              "packages/nueglow/overview"
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  "keyFeatures": [
+    "Instant project start with a single index.html or index.md file",
+    "Universal hot reload across content, CSS, layouts, data, components, and server routes",
+    "Built-in content sites, single-page apps, server routes, and backend models",
+    "Nuemark: a rich Markdown flavour for layouts, responsive images, and interactive components",
+    "Nuedom: HTML-first UI assembly without virtual DOM",
+    "Nuestate: URL-first state management for SPAs",
+    "Nueglow: CSS-first, design-system-friendly syntax highlighting",
+    "Entire ecosystem in 1MB with no complex scaffolding",
+    "Pure separation of concerns: content in Markdown, structure in HTML, design in CSS"
+  ],
+  "publicApiSurface": [
+    "nue serve — Start development server with universal hot reload",
+    "nue build — Build production-ready static site",
+    "nue preview — Preview the production build locally",
+    "nue create <template> — Scaffold a new project from a starter template",
+    "site.yaml — Top-level site configuration (design, server, collections, sitemap, links)",
+    "app.yaml — Per-application configuration (include, exclude, meta, import_map)",
+    "nuemark(content, opts) — Render Nuemark Markdown to HTML",
+    "parseNuemark(content) — Parse Nuemark to document AST",
+    "renderNue(ast) — Server-side render Nue HTML components",
+    "parseNue(source) — Parse Nue HTML component source",
+    "compileNue(source) — Compile Nue component to JS",
+    "state.setup({ route, query, session, local }) — Configure URL-first state",
+    "state.on(events, handler) — Subscribe to state changes"
+  ]
+}

@@ -1,0 +1,156 @@
+---
+title: "URL Routing in Nue: Files, SPAs, and the Dev Server"
+description: "How Nue maps your source files to browser URLs, handles single-page application routing, serves sitemaps and feeds, and lets you create custom 404 pages."
+---
+
+Nue derives URLs directly from your file system — there is no separate routing configuration to maintain. The convention is simple: the path of a file relative to your project root becomes its URL, with file extensions transformed according to the file type. The dev server then resolves incoming requests by matching against the asset list, falling back to SPA entry points, generated XML, and finally a custom error page.
+
+## File-to-URL mapping
+
+Every file in your project is turned into an asset with a URL. The transformation rules come from `getURL` in `file.js`:
+
+| Source file | Output URL |
+|---|---|
+| `index.md` | `/` |
+| `blog/index.md` | `/blog/` |
+| `blog/hello-world.md` | `/blog/hello-world` |
+| `about.html` | `/about` |
+| `app/main.ts` | `/app/main.js` |
+| `styles/global.css` | `/styles/global.css` |
+
+Key rules:
+
+- `.md` files compile to HTML and their URL has no extension. An `index.md` becomes the directory root.
+- `.html` files also lose their extension in the URL. An `index.html` at directory level becomes the directory root.
+- `.ts` files are compiled to JavaScript; the URL uses `.js` regardless of source extension.
+- All other asset types keep their original extension.
+
+## Static vs. dynamic HTML files
+
+An `.html` file in Nue is a component definition written in the Nue template language. Its behaviour depends on whether `is_dhtml` is set in the parsed AST:
+
+- **Static HTML** — rendered server-side to a full HTML document and served as `text/html`.
+- **Dynamic HTML (`is_dhtml`)** — compiled to a JavaScript module (`text/html.js`) that mounts a reactive component in the browser. Its URL is the component path with a `.js` extension appended (e.g., the path `app/counter.html` is served at `/app/counter.html.js`).
+
+## Single-page application routing
+
+A directory containing an `index.html` file is treated as a SPA entry point. When the dev server receives a request for a URL with no file extension that does not match any known asset, it looks for an `index.html` in the project root or in the first path segment's directory:
+
+```
+Request: /app/settings/notifications
+Lookup 1: index.html          (root SPA)
+Lookup 2: app/index.html      (app-level SPA)
+```
+
+If either is found, the SPA's rendered HTML is returned. This lets client-side routers handle sub-paths without Nue needing to know the routes in advance.
+
+```js
+// From serve.js — SPA fallback logic
+if (!ext) {
+  const app = url.split('/')[1]
+  const spa = assets.find(asset =>
+    ['index.html', `${app}/index.html`].includes(asset.path)
+  )
+  if (spa) return (await spa.render()).html
+}
+```
+
+## Dev server request handling
+
+The `onServe` function in `serve.js` is the central request dispatcher. Requests are resolved in this order:
+
+<Steps>
+  <Step title="Asset lookup">
+    The URL is matched against the full asset list (including built-in system files). If a matching asset is found, it is rendered and returned with the appropriate content type.
+  </Step>
+  <Step title="SPA fallback">
+    For extension-less URLs that did not match an asset, Nue checks for an `index.html` at the root or in the first path segment. If found, the SPA shell is returned.
+  </Step>
+  <Step title="sitemap.xml">
+    If the URL is exactly `/sitemap.xml` and `sitemap.enabled` is `true` in `site.yaml`, Nue generates and returns a sitemap from all Markdown pages.
+  </Step>
+  <Step title="feed.xml">
+    If the URL is exactly `/feed.xml` and `rss.enabled` is `true`, Nue generates an RSS feed from the collection named in `rss.collection`.
+  </Step>
+  <Step title="Custom 404 page">
+    For any remaining extension-less URL that still hasn't resolved, Nue looks for an asset named `404`. If found, its rendered content is returned with HTTP status 404.
+  </Step>
+  <Step title="Favicon fallback">
+    Requests for `/favicon.ico` are answered with Nue's built-in favicon when no project-level favicon is present.
+  </Step>
+</Steps>
+
+## Custom 404 page
+
+Create a `404.md` or `404.html` file anywhere in your project to customise the not-found page:
+
+```md
+---
+title: Page not found
+---
+
+# 404 — Page not found
+
+The page you requested does not exist. [Go home](/).
+```
+
+The file is served with an HTTP `404` status code. It participates in the normal layout system, so your site header and footer will still wrap the error content.
+
+<Note>
+  The 404 page is only triggered for extension-less URLs. Requests for missing static assets (`.css`, `.js`, images) return a bare 404 without your custom page.
+</Note>
+
+## Sitemap generation
+
+When `sitemap.enabled: true` is set in `site.yaml`, GET requests to `/sitemap.xml` trigger a build-time generation of a standard sitemap from all Markdown pages. Pages are excluded if they contain any front matter field listed in `sitemap.skip`. The sitemap `<loc>` values are prefixed with `site.origin`, so that field must also be set:
+
+```yaml
+# site.yaml
+site:
+  origin: https://example.com
+
+sitemap:
+  enabled: true
+  skip:
+    - draft
+    - unlisted
+```
+
+## RSS feed
+
+RSS feed generation is enabled with `rss.enabled: true`. The feed is built from the collection named in `rss.collection`:
+
+```yaml
+# site.yaml
+site:
+  origin: https://example.com
+
+rss:
+  enabled: true
+  title: My Blog
+  description: Latest posts from My Blog
+  collection: posts
+
+collections:
+  posts:
+    include:
+      - blog/
+    sort: date desc
+```
+
+The generated feed is served at `/feed.xml`. A `<link rel="alternate">` tag pointing to the feed is automatically added to every page's `<head>` when `rss.enabled` is true.
+
+<CardGroup cols={2}>
+  <Card title="Configuration" icon="sliders" href="/guides/configuration">
+    Set site.origin, sitemap, and rss options in site.yaml.
+  </Card>
+  <Card title="Layouts" icon="layout" href="/guides/layouts">
+    Understand how the 404 page and other pages pick up layout components.
+  </Card>
+  <Card title="Data collections" icon="database" href="/guides/data-collections">
+    Define the RSS feed collection and other content queries.
+  </Card>
+  <Card title="CLI commands" icon="terminal" href="/cli/commands">
+    Run the dev server and production build from the command line.
+  </Card>
+</CardGroup>

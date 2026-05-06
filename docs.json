@@ -1,126 +1,104 @@
 {
   "$schema": "https://mintlify.com/docs.json",
-  "theme": "mint",
-  "name": "Mintlify Starter Kit",
+  "name": "Nue",
+  "theme": "willow",
   "colors": {
-    "primary": "#16A34A",
-    "light": "#07C983",
-    "dark": "#15803D"
+    "primary": "#11c0f3",
+    "light": "#0d0d0d",
+    "dark": "#e0e9e9"
   },
-  "favicon": "/favicon.svg",
+  "favicon": "https://media.brand.dev/0ab38d26-46cc-466a-8480-202303969ba8.jpg",
+  "navbar": {
+    "primary": {
+      "type": "github",
+      "href": "https://github.com/nuejs/nue"
+    }
+  },
+  "footer": {
+    "socials": {
+      "github": "https://github.com/nuejs/nue"
+    }
+  },
   "navigation": {
     "tabs": [
       {
-        "tab": "Guides",
+        "tab": "Documentation",
         "groups": [
           {
-            "group": "Getting started",
+            "group": "Get Started",
             "pages": [
-              "index",
-              "quickstart",
-              "development"
+              "introduction",
+              "installation",
+              "quickstart"
             ]
           },
           {
-            "group": "Customization",
+            "group": "Core Concepts",
             "pages": [
-              "essentials/settings",
-              "essentials/navigation"
+              "concepts/project-structure",
+              "concepts/content-sites",
+              "concepts/single-page-apps",
+              "concepts/design-system"
             ]
           },
           {
-            "group": "Writing content",
+            "group": "Building Sites",
             "pages": [
-              "essentials/markdown",
-              "essentials/code",
-              "essentials/images",
-              "essentials/components",
-              "essentials/reusable-snippets"
+              "guides/configuration",
+              "guides/routing",
+              "guides/layouts",
+              "guides/data-collections",
+              "guides/server-routes"
             ]
           },
           {
-            "group": "Agent ready",
+            "group": "CLI Reference",
             "pages": [
-              "agent-ready/prompt",
-              "agent-ready/visibility",
-              "agent-ready/contextual",
-              "ai-tools/cursor",
-              "ai-tools/claude-code",
-              "ai-tools/windsurf"
+              "cli/commands",
+              "cli/options"
+            ]
+          },
+          {
+            "group": "Migration",
+            "pages": [
+              "migration/from-react",
+              "migration/from-nextjs"
             ]
           }
         ]
       },
       {
-        "tab": "API reference",
+        "tab": "Packages",
         "groups": [
           {
-            "group": "API documentation",
+            "group": "Nuemark",
             "pages": [
-              "api-reference/introduction"
+              "packages/nuemark/overview",
+              "packages/nuemark/syntax"
             ]
           },
           {
-            "group": "Endpoint examples",
+            "group": "Nuedom",
             "pages": [
-              "api-reference/endpoint/get",
-              "api-reference/endpoint/create",
-              "api-reference/endpoint/delete",
-              "api-reference/endpoint/webhook"
+              "packages/nuedom/overview",
+              "packages/nuedom/components"
+            ]
+          },
+          {
+            "group": "Nuestate",
+            "pages": [
+              "packages/nuestate/overview",
+              "packages/nuestate/api"
+            ]
+          },
+          {
+            "group": "Nueglow",
+            "pages": [
+              "packages/nueglow/overview"
             ]
           }
         ]
       }
-    ],
-    "global": {
-      "anchors": [
-        {
-          "anchor": "Documentation",
-          "href": "https://mintlify.com/docs",
-          "icon": "book-open-cover"
-        },
-        {
-          "anchor": "Blog",
-          "href": "https://mintlify.com/blog",
-          "icon": "newspaper"
-        }
-      ]
-    }
-  },
-  "logo": {
-    "light": "/logo/light.svg",
-    "dark": "/logo/dark.svg"
-  },
-  "navbar": {
-    "links": [
-      {
-        "label": "Support",
-        "href": "mailto:hi@mintlify.com"
-      }
-    ],
-    "primary": {
-      "type": "button",
-      "label": "Dashboard",
-      "href": "https://dashboard.mintlify.com"
-    }
-  },
-  "contextual": {
-    "options": [
-     "copy",
-     "view",
-     "chatgpt",
-     "claude",
-     "perplexity",
-     "mcp",
-     "cursor",
-     "vscode"
-   ]
-  },
-  "footer": {
-    "socials": {
-      "x": "https://x.com/mintlify",
-      "github": "https://github.com/mintlify",
-      "linkedin": "https://linkedin.com/company/mintlify"
-    }
+    ]
   }
 }

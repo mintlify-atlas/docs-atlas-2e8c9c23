@@ -1,0 +1,345 @@
+---
+title: "Migrate from Next.js to Nue: Simpler Web Stack"
+description: "Replace Next.js's webpack config and 400MB of dependencies with Nue's 1MB global install. Maps routing, data fetching, layouts, and CSS to Nue equivalents."
+---
+
+Next.js solves real problems — routing, data fetching, server-side rendering — but it solves them by adding layers of abstraction on top of an already complex toolchain. By the time you have a production-ready Next.js project, you are managing webpack or Turbopack configuration, hundreds of megabytes of dependencies, and a set of framework-specific conventions that bear little resemblance to the web platform underneath. Nue takes a different path: start with a file, get a page, and let the framework stay out of your way.
+
+## Complexity reduction
+
+The most visible difference when switching from Next.js to Nue is what disappears from your project.
+
+| | Next.js | Nue |
+|---|---|---|
+| Installation size | 400MB+ node_modules | 1MB global install |
+| Configuration required | webpack/Turbopack, babel, ESLint configs | None (optional `site.yaml`) |
+| Runtime engine | Node.js | Bun ≥ 1.2.2 |
+| Build time | Seconds to minutes | Milliseconds |
+| Page weight | Standard Next.js overhead | Up to 10x smaller |
+
+<Note>
+Nue runs on [Bun](https://bun.sh). Install it with `curl -fsSL https://bun.sh/install | bash` before migrating.
+</Note>
+
+## Feature mapping
+
+Next.js and Nue cover similar ground with very different mechanisms. The table below shows where each Next.js concept lands in Nue.
+
+| Next.js concept | Nue equivalent |
+|---|---|
+| `pages/` directory | Any `.md` or `.html` file becomes a page |
+| `getStaticProps` | YAML data files and data collections |
+| `getServerSideProps` | Server routes in `@shared/server/` |
+| `_app.js` / `_document.js` | Layout `.html` files |
+| `next/image` | Nuemark built-in image components |
+| CSS Modules | Plain CSS with app-level scoping |
+| `next/link` | Standard `<a href>` tags |
+| `next/router` | Nuestate URL-first state with `autolink` |
+
+## Key differences in detail
+
+### Routing: pages/ → any .md or .html file
+
+Next.js uses a `pages/` directory (or `app/` in newer versions) with specific file naming conventions to define routes. In Nue, any `.md` or `.html` file in your project root or a subdirectory becomes a page. The file path is the route.
+
+<Tabs>
+  <Tab title="Next.js">
+    ```
+    pages/
+    ├── index.js           → /
+    ├── about.js           → /about
+    └── blog/
+        └── [slug].js      → /blog/:slug
+    ```
+
+    ```jsx
+    // pages/about.js
+    export default function About() {
+      return <main><h1>About us</h1></main>
+    }
+    ```
+  </Tab>
+  <Tab title="Nue">
+    ```
+    index.md               → /
+    about.md               → /about
+    blog/
+    └── my-post.md         → /blog/my-post
+    ```
+
+    ```md
+    ---
+    title: About us
+    ---
+
+    # About us
+
+    Content goes here.
+    ```
+  </Tab>
+</Tabs>
+
+### Data fetching: getStaticProps → YAML data files
+
+Next.js requires you to export a `getStaticProps` function to pass data to a page at build time. In Nue, you place a YAML file alongside your content and it is automatically available to your layout and components.
+
+<Tabs>
+  <Tab title="Next.js">
+    ```jsx
+    // pages/products.js
+    export async function getStaticProps() {
+      const products = await fetchProducts()
+      return { props: { products } }
+    }
+
+    export default function Products({ products }) {
+      return (
+        <ul>
+          {products.map(p => <li key={p.id}>{p.name}</li>)}
+        </ul>
+      )
+    }
+    ```
+  </Tab>
+  <Tab title="Nue">
+    ```yaml
+    # products/data.yaml
+    products:
+      - id: 1
+        name: Leather wallet
+      - id: 2
+        name: Canvas tote
+    ```
+
+    ```html
+    <!-- products/index.html -->
+    <ul>
+      <li :for="p in products">{ p.name }</li>
+    </ul>
+    ```
+  </Tab>
+</Tabs>
+
+### Layouts: _app.js / _document.js → layout HTML files
+
+Next.js uses `_app.js` to wrap all pages with shared UI and `_document.js` to control the HTML document shell. Nue uses layout `.html` files that are automatically applied based on directory proximity.
+
+<Tabs>
+  <Tab title="Next.js">
+    ```jsx
+    // pages/_app.js
+    import '../styles/globals.css'
+
+    export default function App({ Component, pageProps }) {
+      return (
+        <>
+          <nav>...</nav>
+          <Component {...pageProps} />
+          <footer>...</footer>
+        </>
+      )
+    }
+    ```
+  </Tab>
+  <Tab title="Nue">
+    ```html
+    <!-- @shared/ui/layout.html — slot components applied automatically -->
+    <!doctype html lib>
+
+    <header>
+      <nav>
+        <a href="/">Home</a>
+        <a href="/about">About</a>
+      </nav>
+    </header>
+
+    <footer>
+      <p>© { new Date().getFullYear() } My Site</p>
+    </footer>
+    ```
+
+    Nue assembles pages from named slot components (`header`, `footer`, `aside`, etc.) that are picked up automatically based on directory proximity. There is no explicit `{ page.content }` wrapper — content is inserted into the `<article>` slot by default.
+  </Tab>
+</Tabs>
+
+### Images: next/image → Nuemark image components
+
+Next.js provides a `<Image>` component that wraps `<img>` with optimization and lazy loading. Nuemark includes responsive image support as a built-in content syntax — no import needed.
+
+<Tabs>
+  <Tab title="Next.js">
+    ```jsx
+    import Image from 'next/image'
+
+    function Hero() {
+      return (
+        <Image
+          src="/images/hero.jpg"
+          alt="Product hero"
+          width={1200}
+          height={600}
+          priority
+        />
+      )
+    }
+    ```
+  </Tab>
+  <Tab title="Nue (Nuemark)">
+    ```md
+    ![Product hero](/images/hero.jpg)
+    ```
+
+    Or with explicit sizing in a Nuemark content file:
+
+    ```md
+    [image src="/images/hero.jpg" alt="Product hero" width="1200"]
+    ```
+  </Tab>
+</Tabs>
+
+### Navigation: next/link → standard anchor tags
+
+Next.js requires you to import `next/link` and wrap anchors to get client-side navigation. In Nue, standard `<a href>` tags become SPA navigation automatically when you enable `autolink` in Nuestate.
+
+<Tabs>
+  <Tab title="Next.js">
+    ```jsx
+    import Link from 'next/link'
+
+    function Nav() {
+      return (
+        <nav>
+          <Link href="/">Home</Link>
+          <Link href="/about">About</Link>
+          <Link href="/blog">Blog</Link>
+        </nav>
+      )
+    }
+    ```
+  </Tab>
+  <Tab title="Nue">
+    ```html
+    <nav>
+      <a href="/">Home</a>
+      <a href="/about">About</a>
+      <a href="/blog">Blog</a>
+    </nav>
+    ```
+  </Tab>
+</Tabs>
+
+### Styling: CSS Modules → plain CSS
+
+Next.js supports CSS Modules out of the box, which scope styles to individual components through generated class names. Nue uses plain CSS files with app-level scoping — no generated class names, no import required in component files.
+
+<Tabs>
+  <Tab title="Next.js">
+    ```jsx
+    import styles from './Card.module.css'
+
+    function Card({ title, body }) {
+      return (
+        <article className={styles.card}>
+          <h2 className={styles.title}>{title}</h2>
+          <p>{body}</p>
+        </article>
+      )
+    }
+    ```
+
+    ```css
+    /* Card.module.css */
+    .card { border: 1px solid var(--border); border-radius: 8px; }
+    .title { font-size: 1.25rem; }
+    ```
+  </Tab>
+  <Tab title="Nue">
+    ```html
+    <!-- card.html -->
+    <article>
+      <h2>{ title }</h2>
+      <p>{ body }</p>
+    </article>
+    ```
+
+    ```css
+    /* Scoped to this app automatically */
+    article { border: 1px solid var(--border); border-radius: 8px; }
+    article h2 { font-size: 1.25rem; }
+    ```
+  </Tab>
+</Tabs>
+
+## Build performance
+
+Nue is built on Bun, which means builds complete in milliseconds rather than seconds. Hot reload works across all file types — content, CSS, layouts, data files, components, server routes, and configuration — without requiring a full rebuild.
+
+- **Millisecond builds** — Bun's speed applies to the entire build pipeline
+- **Universal hot reload** — change any file type and the browser updates instantly
+- **Pages 10x smaller** — no React runtime, no framework JavaScript shipped to the browser
+
+## Migration steps
+
+<Steps>
+  <Step title="Install nuekit globally">
+    Install the Nue CLI with Bun:
+    ```bash
+    bun install --global nuekit
+    ```
+    Verify the installation:
+    ```bash
+    nue --version
+    ```
+  </Step>
+  <Step title="Identify your content, structure, and logic">
+    Go through your Next.js pages and separate each file into three buckets:
+    - **Content** → becomes `.md` files using Nuemark syntax
+    - **Structure** → becomes layout `.html` files
+    - **Logic** → stays as pure `.js` modules (remove JSX)
+
+    Page components that are mostly markup with minimal logic are good candidates to become `.md` or `.html` files directly.
+  </Step>
+  <Step title="Replace getStaticProps with YAML data files">
+    For each page that uses `getStaticProps`, extract the data into a `.yaml` file in the same directory. Nue loads it automatically and makes it available to your layout and components.
+  </Step>
+  <Step title="Convert layout files">
+    Replace `_app.js` and `_document.js` with a `layout.html` file. Move global CSS imports to standalone `.css` files referenced in your layout.
+  </Step>
+  <Step title="Move CSS to standalone files">
+    Extract styles from CSS Modules and any styled-components into plain `.css` files. Place shared design tokens and global styles in `@shared/` for project-wide availability.
+  </Step>
+  <Step title="Replace React components with Nue HTML components">
+    Convert each React component to a `.html` file using Nue's data-binding syntax. Replace `className` with `class`, event handlers like `onClick` with `:onclick`, and `useEffect` with `:onmount`.
+  </Step>
+  <Step title="Configure with site.yaml">
+    Replace `next.config.js` with a `site.yaml` file at the project root. Most projects need no configuration at all — start without one and add entries only as needed.
+
+    ```yaml
+    # site.yaml (optional)
+    meta:
+      title_template: "%s / My Site"
+      description: Built with Nue
+    ```
+  </Step>
+</Steps>
+
+<Tip>
+Use `nue` (with no arguments) to start the development server in any directory. If the directory contains an `index.html` or `index.md`, Nue serves it immediately — no config file required.
+</Tip>
+
+## Next steps
+
+<CardGroup cols={2}>
+  <Card title="Project structure" icon="folder" href="/concepts/project-structure">
+    Understand how Nue organizes files into pages, layouts, and design systems.
+  </Card>
+  <Card title="Data collections" icon="database" href="/guides/data-collections">
+    Learn how YAML data files and collections replace getStaticProps.
+  </Card>
+  <Card title="Layouts" icon="layout" href="/guides/layouts">
+    See how layout HTML files replace _app.js and _document.js.
+  </Card>
+  <Card title="Nuemark syntax" icon="markdown" href="/packages/nuemark/syntax">
+    Write rich content pages in Markdown with built-in components and responsive images.
+  </Card>
+</CardGroup>

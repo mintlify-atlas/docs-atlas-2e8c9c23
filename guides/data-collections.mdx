@@ -1,0 +1,189 @@
+---
+title: "Data Collections: Querying and Listing Content Pages"
+description: "Define named content collections in site.yaml to build blog listings, tag archives, and aggregated views from Markdown pages with filtering and sorting."
+---
+
+A data collection is a named, pre-filtered, pre-sorted list of Markdown pages that becomes available as a variable in your templates. Rather than hard-coding a list of posts or writing imperative query logic, you declare what you want in `site.yaml` and Nue builds the collection automatically from your content files. Collections are the standard way to power blog indexes, documentation category pages, tag archives, and any other view that aggregates multiple pages.
+
+## Defining a collection
+
+Collections are configured under the `collections` key in `site.yaml`. Each entry is a name paired with a configuration object:
+
+```yaml
+# site.yaml
+collections:
+  posts:
+    include:
+      - blog/
+    require:
+      - title
+      - date
+    sort: date desc
+
+  tutorials:
+    include:
+      - learn/
+    tags:
+      - tutorial
+    sort: title asc
+
+  recent_work:
+    include:
+      - work/
+    skip:
+      - draft
+    sort: date desc
+```
+
+Once defined, each collection name becomes a top-level variable in your Nuemark templates and HTML components. A collection called `posts` is accessible as `{ posts }`.
+
+## Collection options
+
+<ParamField path="include" type="array" required>
+  A list of path patterns. Nue matches each Markdown file's path against every pattern using a substring check. A file is included in the candidate set if its path contains any of the listed patterns. This field must be set — an empty `include` produces an empty collection.
+</ParamField>
+
+<ParamField path="require" type="array">
+  A list of front matter field names. Pages that are missing **any** of the listed fields are excluded from the collection. Use this to ensure your listing template can always reference fields like `title`, `date`, or `author` without defensive checks.
+</ParamField>
+
+<ParamField path="tags" type="array">
+  A list of tag values. Pages are excluded unless their `tags` front matter field contains **at least one** of the listed values. If `tags` is omitted from the collection config, no tag filtering is applied.
+</ParamField>
+
+<ParamField path="skip" type="array">
+  A list of front matter field names. Pages that have **any** of the listed fields set to a truthy value are excluded from the collection. The canonical use case is `skip: [draft]` to hide unpublished posts.
+</ParamField>
+
+<ParamField path="sort" type="string">
+  A sort expression in the form `"field direction"` where direction is `asc` or `desc`. The direction defaults to `asc` if omitted. Sorting uses a plain value comparison, so `date desc` works correctly with ISO 8601 date strings. Example: `sort: date desc`.
+</ParamField>
+
+## How collections are built
+
+The pipeline inside `collections.js` runs in three steps for each named collection:
+
+<Steps>
+  <Step title="matchPages">
+    `matchPages(files, conf.include)` filters the full set of Markdown assets to those whose `path` contains at least one of the `include` patterns. The result is an ordered candidate list.
+  </Step>
+  <Step title="filterPages">
+    `filterPages(matchedPages, conf)` parses each candidate's Nuemark front matter and applies the `require`, `tags`, and `skip` filters. Pages that pass all three filters are collected with their `url`, `dir`, `slug`, and all front matter fields merged together.
+  </Step>
+  <Step title="sortPages">
+    `sortPages(filteredPages, conf.sort)` sorts the filtered list by the specified field and direction. The sort is stable and non-mutating (`toSorted`). If `sort` is not configured, the order from `matchPages` is preserved.
+  </Step>
+</Steps>
+
+The full `getCollections` function iterates all named collections in the configuration and returns them as a map of `{ name → items[] }`. This map is merged into the template data object so every collection is available by name.
+
+## Using collections in templates
+
+Collection data is available in any HTML component or Nuemark template that is rendered for a page within scope. A typical blog index looks like this:
+
+```html
+<!-- blog/ui/post-list.html -->
+<article>
+  <ul>
+    <li :each="post in posts">
+      <a href="{ post.url }">{ post.title }</a>
+      <time>{ post.date }</time>
+      <p>{ post.description }</p>
+    </li>
+  </ul>
+</article>
+```
+
+Each item in the collection array has the following guaranteed fields (when present in the source file):
+
+| Field | Source |
+|---|---|
+| `url` | Derived from the file path (e.g. `/blog/hello-world`) |
+| `dir` | Directory portion of the path (e.g. `blog`) |
+| `slug` | File name without extension (e.g. `hello-world`) |
+| All front matter fields | Parsed from the Markdown file's YAML front matter |
+
+## Example: blog post collection
+
+Here is a complete example combining a collection definition, sample content, and a listing template.
+
+**`site.yaml`**
+
+```yaml
+collections:
+  posts:
+    include:
+      - blog/
+    require:
+      - title
+      - date
+    skip:
+      - draft
+    sort: date desc
+```
+
+**`blog/2024-03-01-hello-world.md`**
+
+```md
+---
+title: Hello, World
+date: 2024-03-01
+description: The first post on this blog.
+tags:
+  - announcements
+---
+
+Welcome to the blog...
+```
+
+**`blog/index.md`**
+
+```md
+---
+title: Blog
+---
+
+# All posts
+```
+
+**`blog/ui/post-list.html`** (available to `blog/` pages via the `ui/` directory convention)
+
+```html
+<article>
+  <h2 :each="post in posts">
+    <a href="{ post.url }">{ post.title }</a>
+    <span class="date">{ post.date }</span>
+  </h2>
+</article>
+```
+
+When `blog/index.md` is rendered, `posts` is available in the template context, populated with all non-draft Markdown files under `blog/` that have both `title` and `date`, sorted newest-first.
+
+## RSS feed integration
+
+A collection can also power the RSS feed. Set `rss.collection` in `site.yaml` to the name of a collection, and Nue's feed generator reads from that collection to build `feed.xml`:
+
+```yaml
+rss:
+  enabled: true
+  title: Blog
+  description: Latest posts
+  collection: posts
+```
+
+Each item in the feed uses `page.title`, `page.description` (or `page.desc`), `page.pubDate` (or `page.date`), and `page.url`.
+
+<CardGroup cols={2}>
+  <Card title="Configuration" icon="sliders" href="/guides/configuration">
+    See the full site.yaml structure and where collections is defined.
+  </Card>
+  <Card title="Routing" icon="route" href="/guides/routing">
+    Learn how RSS feeds and sitemaps are served by the dev server.
+  </Card>
+  <Card title="Layouts" icon="layout" href="/guides/layouts">
+    Use collection data inside layout slot components.
+  </Card>
+  <Card title="Nuemark syntax" icon="file-text" href="/packages/nuemark/syntax">
+    Write the Markdown content that populates your collections.
+  </Card>
+</CardGroup>

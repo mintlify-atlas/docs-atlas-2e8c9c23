@@ -1,0 +1,217 @@
+---
+title: "Nuemark: Markdown for Rich, Interactive Content"
+description: "Nuemark extends standard Markdown with layouts, responsive images, and custom components — keeping content pure and author-friendly."
+---
+
+Nuemark is a Markdown-based authoring format designed for modern web content. It sits at the core of Nue's content pipeline: every `.md` file in a Nue project is processed by Nuemark, and you can also install and use the `nuemark` package standalone. Where standard Markdown ends — no layouts, no responsive images, no structured sections — Nuemark begins, adding exactly what is missing without mixing code into content.
+
+## The problem Nuemark solves
+
+Modern web tooling forces a trade-off that Nuemark is designed to eliminate.
+
+**JavaScript frameworks trap content in code.** A blog post becomes a React component. A landing page requires TypeScript. Marketing teams wait for developers to update copy, and content lives inside JavaScript bundles that are difficult for search engines to index without complex server-side rendering strategies.
+
+**Plain Markdown is too limited.** Standard Markdown was designed to convert text to HTML email. It has no concept of layouts, responsive images, or interactive elements. When you hit its ceiling, the only escape is raw HTML embedded in the document.
+
+**MDX mixes concerns.** It promises rich content but delivers mixed JavaScript — import statements, JSX components, and business logic tangled with prose. Non-technical authors cannot safely edit content without risking a broken build.
+
+Nuemark's answer is purposeful syntax extensions: authors use clean, readable markup to express structure, and developers supply the implementation. Neither group needs to understand the other's domain.
+
+## Key features
+
+<CardGroup cols={2}>
+  <Card title="Rich document structures" icon="table-columns">
+    Automatic sections, grids, stacks, and columns through indentation-based syntax. No `div` soup, no CSS class names in your content.
+  </Card>
+  <Card title="Built-in components" icon="puzzle-piece">
+    Responsive images, videos, tables, accordions, and definition lists work out of the box with a simple tag syntax.
+  </Card>
+  <Card title="Full Markdown compatibility" icon="check">
+    All standard Markdown works — headings, bold, italic, links, images, code blocks, lists, tables, footnotes, and syntax highlighting.
+  </Card>
+  <Card title="Extensible architecture" icon="wrench">
+    Define custom tags once. Content authors use them naturally without knowing the implementation. Tags receive arguments, data, and nested content.
+  </Card>
+  <Card title="Structured data access" icon="database">
+    Parse and query document headings, sections, front matter metadata, and code blocks programmatically from a clean JavaScript API.
+  </Card>
+  <Card title="Front matter metadata" icon="file-lines">
+    YAML front matter at the top of any document provides title, description, and arbitrary key-value data available to layouts and templates.
+  </Card>
+</CardGroup>
+
+## Installation
+
+Nuemark is automatically available when you use the Nue framework — you do not need to install it separately.
+
+```bash
+bun install --global nuekit
+```
+
+To use Nuemark as a standalone library in your own project:
+
+```bash
+npm install nuemark
+```
+
+The package requires Node 18 or later and is published as an ES module. Its only runtime dependencies are `nueyaml` (YAML parsing) and `nue-glow` (syntax highlighting).
+
+<Note>
+  When used inside a Nue project, Nuemark is invoked automatically by nuekit during the build. You only need the standalone package if you are integrating Nuemark into a custom pipeline outside of Nue.
+</Note>
+
+## Public API
+
+Import from the `nuemark` package entry point (`index.js`):
+
+```javascript
+import { nuemark, parseNuemark, elem, renderInline, parseSize, renderIcon } from 'nuemark'
+```
+
+### `nuemark(content, opts)`
+
+Renders a Nuemark document string to an HTML string. This is the primary function for one-shot rendering.
+
+<ParamField path="content" type="string" required>
+  The full Nuemark document as a string, including optional front matter.
+</ParamField>
+
+<ParamField path="opts" type="object">
+  Rendering options passed through to `renderBlocks`. Supports the following keys:
+
+  - **`data`** `object` — Key-value data made available to `{ variable }` expressions inside the document.
+  - **`tags`** `object` — Custom tag implementations, keyed by tag name. Merged with built-in tags.
+  - **`links`** `object` — Reference link definitions, keyed by link label. Values are href strings or `{ href, title }` objects.
+  - **`sections`** `boolean | string[]` — When `true`, wraps top-level sections in `<section>` elements. Pass an array of class name strings to apply per-section CSS classes.
+  - **`content_wrapper`** `string` — Class name for an inner `<div>` wrapper added inside each `<section>`.
+  - **`heading_ids`** `boolean` — When `true`, generates `id` attributes on all headings and adds anchor links.
+</ParamField>
+
+**Returns** `string` — The rendered HTML.
+
+```javascript
+import { nuemark } from 'nuemark'
+
+const html = nuemark(`
+# Hello
+
+Welcome to **Nuemark**.
+`)
+
+// html => '<h1>Hello</h1>\n<p>Welcome to <strong>Nuemark</strong>.</p>'
+```
+
+### `parseNuemark(content)`
+
+Parses a Nuemark document and returns a structured object without rendering. Use this when you need to inspect or query document structure before or instead of rendering.
+
+<ParamField path="content" type="string" required>
+  The full Nuemark document as a string, including optional front matter.
+</ParamField>
+
+**Returns** an object with the following properties:
+
+| Property | Type | Description |
+| --- | --- | --- |
+| `meta` | `object` | Parsed YAML front matter. Automatically includes `title` (from first `h1` if not in front matter) and `description` (from first paragraph if not in front matter). |
+| `blocks` | `array` | Parsed block-level nodes. |
+| `headings` | `array` | All headings with `id`, `level`, and `text` fields. IDs are generated from heading text when not explicitly set. |
+| `codeblocks` | `array` | All fenced code block nodes. |
+| `render(opts)` | `function` | Renders the document to HTML. Accepts the same `opts` as `nuemark()`. |
+
+```javascript
+import { parseNuemark } from 'nuemark'
+
+const doc = parseNuemark(`---
+title: My Article
+---
+
+# My Article
+
+First paragraph here.
+
+## Section one
+
+Content.
+`)
+
+console.log(doc.meta.title)      // 'My Article'
+console.log(doc.headings[0].id)  // 'my-article'
+console.log(doc.meta.description) // 'First paragraph here.'
+
+const html = doc.render({ heading_ids: true })
+```
+
+### Utility exports
+
+These lower-level helpers are exported for use in custom rendering pipelines and tag implementations.
+
+**`elem(name, attr?, body?)`**
+
+Creates an HTML element string. `attr` can be an attribute object or, if no attributes are needed, the body string directly.
+
+```javascript
+import { elem } from 'nuemark'
+
+elem('p', 'Hello')                        // '<p>Hello</p>'
+elem('a', { href: '/about' }, 'About')    // '<a href="/about">About</a>'
+elem('img', { src: '/logo.png', alt: '' }) // '<img src="/logo.png" alt="">'
+```
+
+**`renderInline(str, opts?)`**
+
+Renders an inline Nuemark string to HTML, processing bold, italic, links, inline tags, and variable expressions.
+
+```javascript
+import { renderInline } from 'nuemark'
+
+renderInline('Hello **world** and [link](/page)')
+// => 'Hello <strong>world</strong> and <a href="/page">link</a>'
+```
+
+**`parseSize(data)`**
+
+Parses a `size` string such as `"800x600"` or uses explicit `width`/`height` keys from a data object. Returns `{ width, height }`. Used internally by the `image` tag and available for custom tag implementations.
+
+```javascript
+import { parseSize } from 'nuemark'
+
+parseSize({ size: '800x600' })   // { width: '800', height: '600' }
+parseSize({ width: 400 })        // { width: 400, height: 400 }
+```
+
+**`renderIcon(name, symbol?, icon_dir?)`**
+
+Renders an SVG icon. Pass `name` to inline an SVG file by path, or `symbol` to reference an SVG symbol by ID via `<use href="#symbol"/>`.
+
+```javascript
+import { renderIcon } from 'nuemark'
+
+renderIcon('icons/star')          // inlines the SVG file at icons/star.svg
+renderIcon(null, 'chevron-right') // '<svg class="icon icon-chevron-right"><use href="#chevron-right"/></svg>'
+```
+
+## How Nuemark integrates with Nue
+
+Inside a Nue project, every `.md` content file is processed by `parseNuemark`. The parsed document object's `render()` method is called with layout data, reference links, and any custom tags registered in your project. You do not call Nuemark's API directly — nuekit handles this automatically.
+
+The `meta` object from front matter merges with site-level and page-level YAML data, so values like `title` and `description` flow automatically into your HTML layouts.
+
+<Tip>
+  Use `parseNuemark` directly when building tools that need to extract metadata, generate a table of contents, or statically analyse content — for example, a build script that collects all headings across your site.
+</Tip>
+
+## When to use standalone vs. inside Nue
+
+Use Nuemark **inside Nue** (the default) when you are building a website or application with the full Nue framework. You get automatic file watching, layout integration, and zero configuration.
+
+Use Nuemark **standalone** when you need to render Markdown content in a custom Node.js pipeline — for example, generating HTML emails, feeding a CMS preview endpoint, or processing content inside a bespoke static site generator.
+
+<CardGroup cols={2}>
+  <Card title="Nuemark syntax reference" icon="book" href="/packages/nuemark/syntax">
+    Complete reference for all block structures, inline extensions, built-in tags, and custom tag authoring.
+  </Card>
+  <Card title="Project structure" icon="folder" href="/concepts/project-structure">
+    Learn how Nue organises content files, layouts, and data within a project.
+  </Card>
+</CardGroup>

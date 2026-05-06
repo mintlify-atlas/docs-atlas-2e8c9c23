@@ -1,133 +1,99 @@
 ---
-title: "Introduction"
-description: "Welcome to the new home for your documentation"
-icon: 'star'
+title: "Nue: The UNIX of the Web"
+description: "Nue is a minimalist web framework that builds content sites, SPAs, and full-stack apps from a single 1MB install — no scaffolding required."
 ---
 
-## Setting up
+Nue replaces the complexity of modern JavaScript toolchains with a clean separation of concerns: content in Markdown, structure in HTML, and design in CSS. Start from a single file and build anything from a blog to a full single-page application.
 
-Get your documentation site up and running in minutes.
-
-<Card
-  title="Start here"
-  icon="rocket"
-  href="/quickstart"
-  horizontal
->
-  Follow our three step quickstart guide.
-</Card>
-
-## Make it yours
-
-Design a docs site that looks great and empowers your users.
-
-<Columns cols={2}>
-  <Card
-    title="Edit locally"
-    icon="pen-to-square"
-    href="/development"
-  >
-    Edit your docs locally and preview them in real time.
+<CardGroup cols={2}>
+  <Card title="Installation" icon="download" href="/installation">
+    Install Nue globally with Bun and start your first project in seconds.
   </Card>
-  <Card
-    title="Customize your site"
-    icon="palette"
-    href="/essentials/settings"
-  >
-    Customize the design and colors of your site to match your brand.
+  <Card title="Quickstart" icon="rocket" href="/quickstart">
+    Build a working site in minutes — no configuration required.
   </Card>
-    <Card
-    title="Set up navigation"
-    icon="map"
-    href="/essentials/navigation"
-  >
-    Organize your docs to help users find what they need and succeed with your product.
+  <Card title="Core Concepts" icon="book" href="/concepts/project-structure">
+    Learn how Nue organizes content, layouts, and design systems.
   </Card>
-  <Card
-    title="API documentation"
-    icon="terminal"
-    href="/api-reference/introduction"
-  >
-    Auto-generate API documentation from OpenAPI specifications.
+  <Card title="CLI Reference" icon="terminal" href="/cli/commands">
+    Explore all commands: serve, build, preview, and create.
   </Card>
-</Columns>
+</CardGroup>
 
-## Create beautiful pages
+## What is Nue?
 
-Everything you need to create world-class documentation.
+Nue is a complete web development framework that fits in 1MB. It handles content sites, single-page applications, server routes, and backend models — all without hundreds of packages or complex configuration.
 
-<Columns cols={2}>
-  <Card
-    title="Write with MDX"
-    icon="pen-fancy"
-    href="/essentials/markdown"
-  >
-    Use MDX to style your docs pages.
+<CardGroup cols={3}>
+  <Card title="Content Sites" icon="file-lines" href="/concepts/content-sites">
+    Blogs, docs, and marketing pages powered by Nuemark.
   </Card>
-  <Card
-    title="Code samples"
-    icon="code"
-    href="/essentials/code"
-  >
-    Add sample code to demonstrate how to use your product.
+  <Card title="Single-Page Apps" icon="window-maximize" href="/concepts/single-page-apps">
+    Dynamic SPAs with HTML-first components and URL-based state.
   </Card>
-  <Card
-    title="Images"
-    icon="image"
-    href="/essentials/images"
-  >
-    Display images and other media.
+  <Card title="Design Systems" icon="palette" href="/concepts/design-system">
+    CSS-driven design that works across your entire project.
   </Card>
-  <Card
-    title="Reusable snippets"
-    icon="recycle"
-    href="/essentials/reusable-snippets"
-  >
-    Write once and reuse across your docs.
-  </Card>
-</Columns>
+</CardGroup>
 
-## Make your content agent ready
+## Get started in four steps
 
-Make your docs work for humans and AI agents alike.
+<Steps>
+  <Step title="Install Nue">
+    Install the Nue CLI globally using Bun:
+    ```bash
+    bun install --global nuekit
+    ```
+  </Step>
+  <Step title="Create a project">
+    Scaffold a new project from a starter template:
+    ```bash
+    nue create blog
+    ```
+    Or start from scratch with a single file — just create `index.html` or `index.md`.
+  </Step>
+  <Step title="Start the dev server">
+    Run the development server with universal hot reload:
+    ```bash
+    nue
+    ```
+  </Step>
+  <Step title="Build for production">
+    Generate an optimized static site:
+    ```bash
+    nue build
+    ```
+  </Step>
+</Steps>
 
-<Columns cols={2}>
-  <Card
-    title="Prompt component"
-    icon="robot"
-    href="/agent-ready/prompt"
-  >
-    Embed shareable AI prompts readers can copy or open in Cursor.
-  </Card>
-  <Card
-    title="Visibility"
-    icon="eye"
-    href="/agent-ready/visibility"
-  >
-    Show different content to humans and agents reading your docs.
-  </Card>
-  <Card
-    title="Contextual menu"
-    icon="bolt"
-    href="/agent-ready/contextual"
-  >
-    Give readers one-click access to Claude, ChatGPT, Cursor, and more.
-  </Card>
-  <Card
-    title="AI coding tools"
-    icon="wand-magic-sparkles"
-    href="/ai-tools/claude-code"
-  >
-    Set up Claude Code, Cursor, or Windsurf with Mintlify's skill.
-  </Card>
-</Columns>
+## Explore the packages
 
-## Need inspiration?
+Nue is built from focused, composable packages. Each one solves a specific problem.
 
-<Card
-  title="See complete examples"
-  icon="stars"
-  href="https://mintlify.com/customers"
->
-  Browse our showcase of exceptional documentation sites.
-</Card>
+<CardGroup cols={2}>
+  <Card title="Nuemark" icon="markdown" href="/packages/nuemark/overview">
+    A Markdown flavour for rich, interactive content — layouts, responsive images, and custom components without JSX.
+  </Card>
+  <Card title="Nuedom" icon="code" href="/packages/nuedom/overview">
+    HTML-first UI assembly. Build dynamic components with semantic HTML and data bindings — no virtual DOM.
+  </Card>
+  <Card title="Nuestate" icon="arrows-rotate" href="/packages/nuestate/overview">
+    URL-first state management. Bookmarking, sharing, and browser navigation work automatically.
+  </Card>
+  <Card title="Nueglow" icon="highlighter" href="/packages/nueglow/overview">
+    CSS-first syntax highlighting. Semantic HTML output that integrates with your design system in under 3KB.
+  </Card>
+</CardGroup>
+
+## Migrate from React or Next.js
+
+Moving from a complex JavaScript framework? Nue offers a clear migration path.
+
+<CardGroup cols={2}>
+  <Card title="Migrate from React" icon="arrow-right-arrow-left" href="/migration/from-react">
+    Replace component-based UI with HTML-first assembly and pure separation of concerns.
+  </Card>
+  <Card title="Migrate from Next.js" icon="arrow-right-arrow-left" href="/migration/from-nextjs">
+    Go from 500MB+ of node_modules to a 1MB global install with faster builds and hot reload.
+  </Card>
+</CardGroup>

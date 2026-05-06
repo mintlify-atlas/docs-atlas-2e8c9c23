@@ -1,0 +1,118 @@
+---
+title: "Installing Nue: Global Setup and Project Creation"
+description: "Install Nue globally with Bun, verify your setup, and scaffold your first project from a starter template or start with a single file."
+---
+
+Nue requires [Bun](https://bun.sh) as its runtime. Node.js is not supported. Once Bun is installed, you can install Nue globally as a single command and have the `nue` CLI available everywhere on your machine.
+
+## System requirements
+
+- **Bun >= 1.2.2** — Nue's `package.json` declares `"bun": ">= 1.2.2"` as its engine requirement. Earlier versions of Bun are not supported.
+
+<Warning>
+  Nue does not run on Node.js. If you try to run it with `node` or `npx`, it will fail. You must install and use Bun.
+</Warning>
+
+Install Bun if you haven't already:
+
+```bash
+curl -fsSL https://bun.sh/install | bash
+```
+
+## Install Nue globally
+
+<Steps>
+  <Step title="Install nuekit globally">
+    The `nuekit` package is the main Nue package. It registers a `nue` binary that you use from the command line.
+
+    ```bash
+    bun install --global nuekit
+    ```
+  </Step>
+
+  <Step title="Verify the installation">
+    Confirm Nue is installed and check the version:
+
+    ```bash
+    nue --version
+    ```
+
+    This prints the Nue version alongside the Bun version, for example:
+
+    ```
+    Nue 2.0.0-beta.2 • Bun 1.2.2
+    ```
+  </Step>
+</Steps>
+
+## Start a new project
+
+You have two ways to start a project: scaffold from a template, or start from a single file.
+
+### Option 1: Use a starter template
+
+Nue provides four official templates. Run `nue create <template>` to download and extract one into a new directory:
+
+```bash
+nue create <template>
+```
+
+<Steps>
+  <Step title="Choose a template">
+    | Template | Description |
+    |----------|-------------|
+    | `minimal` | A bare-bones `index.html` and `index.css` — the smallest possible starting point |
+    | `blog` | A content-focused blog with posts, layout, and site configuration |
+    | `spa` | A single-page application with routing, state, and UI components |
+    | `full` | A multi-page site combining a content area, blog, admin section, and SPA |
+
+  </Step>
+
+  <Step title="Create the project">
+    For example, to scaffold the minimal template:
+
+    ```bash
+    nue create minimal
+    ```
+
+    Nue downloads the template, extracts it into a `minimal/` directory, and prints your next steps:
+
+    ```
+    "minimal" directory created. Your next steps:
+       cd minimal
+       nue
+    ```
+  </Step>
+
+  <Step title="Start the development server">
+    ```bash
+    cd minimal
+    nue
+    ```
+
+    The development server starts and Nue opens your site in the browser.
+  </Step>
+</Steps>
+
+### Option 2: Start from a single file
+
+If you don't need a template, create an `index.html` or `index.md` in an empty directory and run `nue` from there. Nue detects either file and treats the directory as a project root.
+
+```bash
+mkdir my-site
+cd my-site
+echo "<h1>Hello, World!</h1>" > index.html
+nue
+```
+
+<Tip>
+  You can also create a `site.yaml` configuration file in the project root. Nue will use it even without an `index.html` or `index.md`. See the [configuration guide](/guides/configuration) for all available options.
+</Tip>
+
+## What gets installed
+
+`nuekit` brings along all of its package dependencies automatically. You do not need to install any of them separately. The installed packages include `nuemark`, `nuedom`, `nuestate`, `nue-glow`, `nueyaml`, and `nue-edgeserver`.
+
+<Note>
+  The entire installation stays under 1MB. There is no project-level `node_modules` directory unless you add your own dependencies.
+</Note>

@@ -1,0 +1,158 @@
+---
+title: "Nuedom: HTML-First Component System Without Virtual DOM"
+description: "Nuedom extends HTML with data bindings and event listeners for building apps. No virtual DOM — direct DOM operations on a structured document tree."
+---
+
+Nuedom is a markup language and runtime that extends standard HTML with just enough dynamic syntax to build complete websites, apps, and SVG images. Its core idea is that your UI is a _document tree_ enriched with data bindings and event listeners — not JavaScript functions that return objects. This shifts the architecture from programmatic composition toward structured markup, keeping HTML as the primary medium for UI assembly.
+
+<CardGroup cols={2}>
+  <Card title="No Virtual DOM" icon="bolt">
+    Nuedom's AST maps directly to DOM operations. A `<button>` is a `<button>` — not a `<Button>` component wrapped in 50KB of runtime abstraction.
+  </Card>
+  <Card title="Standards First" icon="code">
+    Uses `<dialog>`, `<details>`, `<popover>`, native form validation, scroll-snap, and container queries. Modern HTML is already interactive — Nuedom adds only what's missing.
+  </Card>
+  <Card title="Isomorphic by Design" icon="arrows-rotate">
+    Components can run server-side for static rendering and client-side for dynamic updates, using the same template syntax throughout.
+  </Card>
+  <Card title="Lightweight Runtime" icon="feather">
+    The browser runtime (`/@nue/nue.js`) handles mounting and DOM diffing without a framework-sized dependency chain.
+  </Card>
+</CardGroup>
+
+## How Nuedom Differs from React
+
+React builds UI from JavaScript functions that return component trees. Nuedom builds UI from HTML documents with inline dynamic expressions. The difference is more than syntax — it changes how you reason about application structure.
+
+| | Nuedom | React |
+|---|---|---|
+| **UI model** | Document tree with bindings | JS functions returning objects |
+| **DOM strategy** | Direct DOM operations | Virtual DOM + reconciliation |
+| **Event syntax** | `:onclick`, `:onsubmit` in HTML | `onClick` JSX prop |
+| **Standards usage** | Native `<dialog>`, form validation | Custom component abstractions |
+| **Bundle size** | Minimal runtime | 50KB+ framework runtime |
+
+## A Practical Example
+
+Nuedom components look like ordinary HTML. Event handlers live in a `<script>` block inside the component, and dynamic behavior is expressed with `:on*` attributes directly on elements:
+
+```html
+<!doctype html>
+
+<!-- form with native validation -->
+<form :onsubmit="submit">
+  <input type="email" name="email" required>
+  <textarea name="message" minlength="10" required></textarea>
+  <button>Send</button>
+
+  <script>
+    async submit(e) {
+      await fetch('/api/contact', {
+        body: new FormData(e.target),
+        method: 'POST'
+      })
+      success.showPopover()
+    }
+  </script>
+</form>
+
+<!-- native dialog for success -->
+<dialog id="success" popover>
+  <h2>Message sent!</h2>
+  <button popovertarget="success">Close</button>
+</dialog>
+```
+
+The `<dialog>` element with `popover` is a native HTML feature — no custom modal component or third-party library required.
+
+## When to Use Nuedom
+
+Nuedom is a good fit when you want to:
+
+- Build content-driven websites or web apps without a heavy JavaScript framework
+- Keep your UI expressed in HTML rather than JSX or template DSLs
+- Leverage native browser elements (`<dialog>`, `<details>`, form validation) without wrapper components
+- Render components server-side and progressively enhance them client-side
+- Minimize the JavaScript shipped to users
+
+<Note>
+  Nuedom is not a replacement for JavaScript logic — event handlers and computed values are still written in JS. The difference is that HTML remains the structural backbone, not a secondary output of your JS code.
+</Note>
+
+## Server-Side API
+
+The server-side API is exported from `nuedom` (entry point: `src/index.js`) and is used by the Nue build system to compile and render components at build time.
+
+### `renderNue(template, opts?)`
+
+Renders a Nue template string to an HTML string. Accepts an optional `opts` object with `data` for template variables and `deps` for additional component dependencies.
+
+```js
+import { renderNue } from 'nuedom'
+
+const html = renderNue('<p>Hello, { name }!</p>', { data: { name: 'World' } })
+// → '<p>Hello, World!</p>'
+```
+
+### `parseNue(template)`
+
+Parses a Nue template string into a document object. Returns an object with:
+
+- `lib` — array of component ASTs found in the template
+- `root` — the first component AST
+- `script` — any top-level `<script>` content
+- `doctype` — the declared doctype string (e.g. `"html"`, `"html+dhtml"`)
+- `is_lib` — `true` when all components are custom elements or the doctype ends with `"lib"`
+- `is_dhtml` — `true` when the document contains dynamic behavior
+
+```js
+import { parseNue } from 'nuedom'
+
+const doc = parseNue('<p>{ message }</p>')
+console.log(doc.root)   // AST for the <p> element
+console.log(doc.is_dhtml) // true — contains a dynamic expression
+```
+
+### `compileNue(template)`
+
+Compiles a Nue template string (or a pre-parsed document object) to a JavaScript module string. The output exports a `lib` array of component AST objects ready for use in the browser runtime.
+
+```js
+import { compileNue } from 'nuedom'
+
+const js = compileNue('<button :onclick="click">Go</button>')
+// Returns a JS module string: export const lib = [...]
+```
+
+### `createDocument()`
+
+Creates a lightweight fake DOM environment for server-side rendering. This is the same document object used internally by `renderNue` and is exported for cases where you need to drive DOM operations outside of a browser environment.
+
+```js
+import { createDocument } from 'nuedom'
+
+global.document = createDocument()
+// Now DOM operations like document.createElement work in Node/Bun
+```
+
+## Client Runtime
+
+The browser runtime is served at `/@nue/nue.js` and provides the `mount` and `domdiff` functions used to hydrate and update components in the browser.
+
+```js
+import { mount, domdiff } from '/@nue/nue.js'
+
+// Mount a compiled component AST into the DOM
+const node = mount(ast, { root: document.querySelector('#app'), data })
+```
+
+The client runtime is deliberately small — it handles component mounting and incremental DOM updates without a virtual DOM layer.
+
+<CardGroup cols={2}>
+  <Card title="Component Syntax" href="/packages/nuedom/components">
+    Learn how to write Nue HTML components with dynamic bindings, event handlers, and composition.
+  </Card>
+  <Card title="Single-Page Apps" href="/concepts/single-page-apps">
+    See how Nuedom powers client-side navigation and SPA patterns in Nue.
+  </Card>
+</CardGroup>

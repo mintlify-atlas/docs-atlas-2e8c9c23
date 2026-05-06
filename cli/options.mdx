@@ -1,0 +1,145 @@
+---
+title: "Nue CLI Options and Flags Reference Guide"
+description: "All flags accepted by the Nue CLI — global options, port configuration, build controls, dry-run mode, and short-flag combinations via the expandArgs parser."
+---
+
+Every `nue` command accepts a set of flags that modify its behaviour. Flags come in two forms: long flags prefixed with `--` (e.g., `--verbose`) and short flags prefixed with `-` (e.g., `-v`). You can combine short single-character flags into a single token — for example, `-np` expands to `-n -p` — which is handled by Nue's `expandArgs` parser before the arguments are evaluated.
+
+## Global options
+
+These flags are accepted by every command, including when no command is specified.
+
+<ParamField path="-h, --help" type="boolean">
+  Print the help text and exit. No server is started and no files are written.
+
+  ```bash
+  nue --help
+  nue -h
+  ```
+</ParamField>
+
+<ParamField path="-v, --version" type="boolean">
+  Print the current Nue and Bun versions, then exit.
+
+  ```bash
+  nue --version
+  nue -v
+  ```
+</ParamField>
+
+<ParamField path="-s, --silent" type="boolean">
+  Suppress all informational output. Error messages are still printed. Useful in CI pipelines or scripts where you want clean stdout.
+
+  ```bash
+  nue build --silent
+  nue serve -s
+  ```
+</ParamField>
+
+<ParamField path="--verbose" type="boolean">
+  Print each file path as it is processed. During a build, this lists every asset that is written to `.dist/`.
+
+  ```bash
+  nue build --verbose
+  ```
+</ParamField>
+
+## Dev and preview options
+
+<ParamField path="-p, --port" type="number">
+  Bind the development server or preview server to the specified port number. Applies to `serve`, `dev`, and `preview`.
+
+  ```bash
+  # Development server on port 3000
+  nue --port 3000
+  nue -p 3000
+
+  # Preview server on port 8080
+  nue preview --port 8080
+  nue preview -p 8080
+  ```
+
+  <Note>
+    If `--port` is omitted, the dev server reads the port from `site.yaml`. The preview server defaults to port `4040` when no port is set.
+  </Note>
+</ParamField>
+
+## Build options
+
+These flags are only meaningful when running `nue build`.
+
+<ParamField path="-n, --dry-run" type="boolean">
+  List the files that would be built and exit without writing anything to disk. Useful for verifying which assets will be included in a build.
+
+  ```bash
+  nue build --dry-run
+  nue build -n
+  ```
+</ParamField>
+
+<ParamField path="--clean" type="boolean">
+  Remove the entire `.dist/` output directory before starting the build. Use this to eliminate stale files from previous builds.
+
+  ```bash
+  nue build --clean
+  ```
+</ParamField>
+
+<ParamField path="-i, --init" type="boolean">
+  Rebuild the Nue runtime files inside `.dist/@nue/`. This is rarely needed — use it only when upgrading Nue and the runtime files need to be refreshed.
+
+  ```bash
+  nue build --init
+  nue build -i
+  ```
+</ParamField>
+
+## File matches
+
+You can pass file-extension patterns as positional arguments after `build` to restrict the build to a subset of your project files.
+
+```bash
+# Build only Markdown and CSS files
+nue build .md .css
+
+# Build only TypeScript files
+nue build .ts
+```
+
+A pattern matches any asset whose path contains that string. A pattern that starts with `./` is treated as an exact path match. Unmatched files are skipped; the build stats reflect only the processed subset.
+
+<Note>
+  Passing file matches implicitly triggers a build even without the `build` keyword — if any positional argument is present, Nue runs the build pipeline.
+</Note>
+
+## Short flag combinations
+
+The Nue CLI expands combined short flags before parsing. Any token that starts with `-` (single dash), is not `--` (double dash), and is longer than two characters is split into individual flags.
+
+```bash
+# -np expands to -n -p
+nue build -np 4000
+
+# -si expands to -s -i
+nue build -si
+```
+
+This means you can combine any short flags in a single token as long as flags that take a value (currently only `-p`) appear last.
+
+## Combining flags
+
+The following examples show common real-world flag combinations.
+
+```bash
+# Silent production build with a clean output directory
+nue build --clean --silent
+
+# Verbose dry run to audit what a partial build would include
+nue build .md --dry-run --verbose
+
+# Dev server on a non-default port with no console output
+nue -p 3000 -s
+
+# Preview the production build on a custom port
+nue build && nue preview --port 8080
+```

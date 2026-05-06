@@ -1,0 +1,192 @@
+---
+title: "Design Systems in Nue: CSS Controls All Presentation"
+description: "Nue keeps CSS as a first-class layer separate from content and structure. Design tokens, global styles, and syntax highlighting all live in plain CSS files."
+---
+
+Nue's design philosophy is that CSS should control all visual presentation — colours, typography, spacing, motion, and component styling — with zero interference from JavaScript or markup. This is not merely a preference; it is how the framework is architectured. There are no component-scoped styles, no CSS-in-JS runtime, and no utility classes embedded in HTML. Your design system lives entirely in CSS files, which means it can be reasoned about, maintained, and swapped independently of your content or application logic.
+
+## Separation of concerns
+
+Nue enforces a three-layer model:
+
+| Layer | File type | Responsibility |
+|---|---|---|
+| Content | `.md` | Human-readable prose, structured data, front matter |
+| Structure | `.html` | Component markup, layout slots, semantic HTML |
+| Design | `.css` | All visual presentation — no exceptions |
+
+A well-structured Nue project keeps these layers strictly separate. A content author can edit a `.md` file without touching CSS. A designer can restyle the entire site by editing CSS files without touching content or component structure.
+
+```
+@shared/
+└── design/
+    ├── base.css        # Reset, root variables, global defaults
+    ├── layout.css      # Page shell: header, main, footer, sidebar
+    ├── typography.css  # Headings, body text, links
+    ├── components.css  # Reusable UI patterns: cards, buttons, forms
+    ├── content.css     # Prose article styling
+    ├── syntax.css      # Code block appearance via Nueglow's semantic HTML
+    └── modifier.css    # Utility modifiers and responsive overrides
+```
+
+## Global CSS in `@shared/design/`
+
+CSS files placed in `@shared/design/` are automatically included on every page in the project. They are processed in the order Nue discovers them (alphabetically within the directory), so the `base.css` naming convention ensures reset rules load first.
+
+```css
+/* @shared/design/base.css */
+@layer base, components;
+
+@layer base {
+  *, *:before, *:after {
+    box-sizing: border-box;
+  }
+
+  /* Design tokens via CSS custom properties */
+  :root {
+    --base-100: #f5f7f9;
+    --base-200: #E2E8F0;
+    --base-400: #94A3B8;
+    --base-600: #475569;
+    --base-800: #1E293B;
+  }
+
+  body {
+    line-height: 1.5;
+    font-family: system-ui;
+    color: var(--base-600);
+  }
+}
+```
+
+<Tip>
+CSS `@layer` declarations give you explicit control over the cascade order. Declaring `@layer base, components` at the top of your root stylesheet means `base` rules always have lower specificity than `components` rules, regardless of selector complexity.
+</Tip>
+
+## Design tokens via CSS custom properties
+
+Design tokens are defined as CSS custom properties on `:root` and referenced throughout the stylesheet. This is the standard, framework-agnostic approach — no JavaScript token pipeline, no build-time transformation.
+
+```css
+:root {
+  /* Colour palette */
+  --color-primary:   #2A63B3;
+  --color-accent:    #CB3B32;
+  --color-surface:   #f5f7f9;
+
+  /* Typography scale */
+  --text-base:   1rem;
+  --text-lg:     1.25rem;
+  --text-xl:     1.5rem;
+  --text-display: 2.5em;
+
+  /* Spacing */
+  --space-sm: 0.5rem;
+  --space-md: 1rem;
+  --space-lg: 2rem;
+}
+
+h1 {
+  font-size: var(--text-display);
+  color: var(--color-primary);
+}
+```
+
+Changing a token in one place updates every element that references it. Theming — light/dark, brand variants — is as simple as overriding a set of custom properties under a different selector or media query.
+
+## App-level CSS scoping
+
+CSS placed inside an application directory (not in `@shared/`) is scoped to that application. It is included only for pages within that app and never leaks to other apps.
+
+```
+blog/
+├── app.yaml
+├── index.md
+└── blog.css      # Only loaded for pages under blog/
+```
+
+This allows each app to have its own styling layer on top of the global design system without any naming convention or CSS modules tooling:
+
+```css
+/* blog/blog.css */
+@layer components {
+
+  /* Blog-specific article listing */
+  ul:has(h3) {
+    list-style-type: none;
+    padding: 0;
+
+    h3, p { margin-block: .25em }
+    time   { color: var(--base-400) }
+  }
+}
+```
+
+## No CSS-in-JS, no utility class sprawl
+
+Nue does not support scoped component styles, CSS-in-JS, or Tailwind-style utility classes mixed into markup. This is by design:
+
+- **Component markup stays semantic.** A `<button>` element is styled in CSS, not decorated with `class="bg-blue-500 text-white px-4 py-2 rounded"`.
+- **Styles are discoverable.** All visual rules live in `.css` files that can be searched, audited, and shared with a designer without opening JavaScript.
+- **Design changes don't touch markup.** Restyling a component means editing CSS, not finding every instance of it in `.html` and `.md` files.
+
+```html
+<!-- Nue: semantic markup, all styling in CSS -->
+<button>Send message</button>
+
+<!-- Not this: presentation mixed into structure -->
+<button class="bg-blue-600 hover:bg-blue-700 text-white font-bold py-2 px-4 rounded">
+  Send message
+</button>
+```
+
+## Syntax highlighting with Nueglow
+
+Nueglow is Nue's CSS-first syntax highlighter. It outputs semantic HTML elements — `<b>` for keywords, `<em>` for strings, `<sup>` for comments, `<i>` for punctuation — that your design system CSS styles directly. There are no theme JSON files and no external grammar bundles.
+
+```css
+/* @shared/design/syntax.css */
+pre {
+  background-color: var(--base-100);
+  color: #005bff;
+
+  b      { color: #ff3aa1; font-weight: normal }  /* keywords    */
+  em     { color: #278e4f; font-style: normal  }  /* strings     */
+  strong { color: #00c9ff; font-weight: normal }  /* special     */
+  i      { color: var(--base-400); font-style: normal } /* punctuation */
+  sup    { opacity: .5; color: var(--base-600); vertical-align: inherit; font-size: inherit } /* comments */
+}
+```
+
+This means syntax highlighting is just another part of your design system. Changing the theme for code blocks requires editing a handful of CSS rules — no tool-specific theme format, no JSON configuration.
+
+<Note>
+Nueglow uses language-agnostic pattern recognition rather than per-language grammar files, keeping the complete highlighter under 3KB of CSS. It works with JavaScript, TypeScript, Python, HTML, CSS, YAML, and virtually any other syntax.
+</Note>
+
+## Inlining CSS for production
+
+For production builds, you can instruct Nue to inline all CSS into a `<style>` tag rather than loading separate stylesheets. This eliminates render-blocking requests at the cost of cacheability:
+
+```yaml
+# site.yaml or app.yaml
+design:
+  inline_css: true
+```
+
+This option is available per-app, so you can inline CSS for marketing pages that need the fastest possible first paint while keeping separate stylesheets for a documentation app with many shared pages.
+
+<CardGroup cols={2}>
+  <Card title="Nueglow overview" icon="paintbrush" href="/packages/nueglow/overview">
+    CSS-first syntax highlighting: semantic HTML output, design-system-friendly styling.
+  </Card>
+  <Card title="Content sites" icon="file-text" href="/concepts/content-sites">
+    How the content-structure-design separation applies to blogs and documentation.
+  </Card>
+  <Card title="Project structure" icon="folder-tree" href="/concepts/project-structure">
+    Where @shared/design/ fits in the overall project layout.
+  </Card>
+  <Card title="Single-page apps" icon="monitor" href="/concepts/single-page-apps">
+    How the same design system CSS applies to dynamic Nuedom applications.
+  </Card>
+</CardGroup>

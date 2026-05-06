@@ -1,0 +1,145 @@
+---
+title: "Project Structure: How Nue Organizes Files on Disk"
+description: "Learn how Nue discovers, orders, and builds the files in your project — from the @shared/ directory and app folders to site.yaml and the .dist/ output."
+---
+
+Every Nue project follows a predictable layout that lets the framework automatically discover your content, styles, components, and configuration without any bundler configuration. Understanding this structure is the first step toward building effectively with Nue, because the directory a file lives in determines what it affects and when it is loaded.
+
+## Key directories
+
+A typical Nue project contains a small set of conventional directories:
+
+```
+my-project/
+├── @shared/
+│   ├── design/       # Global CSS design tokens and base styles
+│   ├── ui/           # Layout components available site-wide
+│   ├── data/         # Global YAML/JSON data and data modifiers
+│   └── lib/          # Shared JavaScript/TypeScript modules
+├── blog/
+│   ├── app.yaml      # Configuration scoped to the blog app
+│   ├── index.md      # Blog landing page
+│   └── posts/        # Collection of Nuemark content files
+├── docs/
+│   ├── app.yaml
+│   └── index.md
+├── admin/
+│   └── index.html    # SPA entry point (doctype dhtml)
+├── site.yaml         # Site-wide configuration
+└── .dist/            # Build output (generated)
+```
+
+### `@shared/` — site-wide assets
+
+The `@shared/` directory holds assets that apply across every application in the project. Nue assigns it **priority 0** during asset ordering, meaning it is always processed before app-level or root-level files. The sub-directories inside `@shared/` are automatically included for every page:
+
+| Sub-directory | Purpose |
+|---|---|
+| `@shared/design/` | Global CSS — design tokens, base styles, typography |
+| `@shared/ui/` | Layout components rendered into every page |
+| `@shared/data/` | YAML/JSON data and JS modifier scripts merged into all pages |
+| `@shared/lib/` | Shared modules (not auto-included; must be imported explicitly) |
+
+<Note>
+`@shared/server/` and `@shared/test/` are automatically added to the ignore list and are never processed as front-end assets.
+</Note>
+
+### App directories
+
+Each sub-directory that contains an `index.md` or `index.html` (or an `app.yaml`) is treated as a self-contained **application**. Apps can have their own `app.yaml` config, their own CSS, and their own layout components. Assets in an app directory are scoped to that app and do not affect other apps.
+
+### `.dist/` — build output
+
+Running `nue build` writes the compiled site to `.dist/` inside the project root. This directory is created automatically; you should not commit it to version control.
+
+## Key configuration files
+
+### `site.yaml`
+
+`site.yaml` in the project root is the single source of truth for site-wide settings. It is optional — if absent, Nue looks for an `index.md` or `index.html` to confirm the directory is a project root.
+
+```yaml
+meta:
+  title_template: "%s / My Site"
+  author: Jane Smith
+
+site:
+  origin: https://example.com
+  view_transitions: true
+
+sitemap:
+  enabled: true
+
+rss:
+  enabled: true
+  title: My Blog
+  collection: blog
+
+collections:
+  blog:
+    include: [blog/]
+    require: [title]
+    sort: date desc
+```
+
+### `app.yaml`
+
+Each application directory can contain an `app.yaml` to override or extend site-wide settings for that app only. Configuration keys that appear in `app.yaml` are deep-merged (for `meta` and `content`) or replaced (for `include`, `exclude`, `import_map`).
+
+```yaml
+# blog/app.yaml
+meta:
+  description: Latest articles on web development
+
+design:
+  inline_css: true
+```
+
+## How Nue orders assets
+
+When Nue walks your project directory, it collects all asset paths and sorts them using a three-tier priority system defined in `site.js`:
+
+<Steps>
+  <Step title="Priority 0 — @shared/ files">
+    Any file whose directory starts with `@shared/` is processed first, regardless of file type.
+  </Step>
+  <Step title="Priority 1 — app-level files">
+    Files nested inside an application sub-directory (e.g., `blog/`, `docs/`) come next.
+  </Step>
+  <Step title="Priority 2 — root-level files">
+    Files at the project root (such as `index.html`, `index.css`) are processed last within a given priority tier. Within a tier, files are sorted alphabetically.
+  </Step>
+</Steps>
+
+This ordering guarantees that global design tokens and shared layout components are available before any app-specific asset is rendered.
+
+## The ignore list
+
+Nue skips the following files and directories automatically. You can extend this list via `site.skip` in `site.yaml`:
+
+```
+node_modules   .toml     .rs       .lock
+package.json   .lockb    lock.yaml README.md
+Makefile       @shared/server/   @shared/test/
+```
+
+These patterns are checked against every path discovered during the directory walk, so files matching them are never parsed, rendered, or copied to `.dist/`.
+
+## Dependency resolution
+
+Assets are included in a page based on their directory relationship to that page. The `@shared/data/`, `@shared/design/`, and `@shared/ui/` sub-directories are auto-included for every page. Beyond that, Nue follows a hierarchical model: a component in `blog/ui/` is available to all pages under `blog/`, while a component in `ui/` at the root is available to all pages site-wide. For SPAs, all files inside the app directory tree are bundled together.
+
+<CardGroup cols={2}>
+  <Card title="Configuration guide" icon="sliders" href="/guides/configuration">
+    Full reference for all site.yaml and app.yaml configuration keys.
+  </Card>
+  <Card title="Data collections" icon="database" href="/guides/data-collections">
+    How to define and query collections of Markdown content pages.
+  </Card>
+  <Card title="Routing" icon="route" href="/guides/routing">
+    How Nue maps files and directories to URLs.
+  </Card>
+  <Card title="Layouts" icon="layout-template" href="/guides/layouts">
+    How layout components in @shared/ui/ wrap your content.
+  </Card>
+</CardGroup>

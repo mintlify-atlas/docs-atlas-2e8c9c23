@@ -1,0 +1,164 @@
+---
+title: "Content Sites: Blogs, Docs, and Marketing Pages in Nue"
+description: "Build blogs, docs, and marketing pages with Nuemark, layout components, content collections, and automatic sitemap and RSS feed generation."
+---
+
+A content site in Nue is any project built primarily around human-readable text: blogs, documentation portals, marketing pages, and landing pages. Nue treats content as a first-class citizen — you write in Nuemark, a Markdown-based format, and the framework handles layout, navigation, and SEO concerns for you. There is no component tree to manage and no JavaScript bundler to configure.
+
+## Writing content with Nuemark
+
+Nuemark extends standard Markdown with structures modern websites need while keeping content pure and readable by anyone on your team.
+
+```md
+---
+title: CSS is still awesome
+date: 2024-03-15
+description: Why the cascade is your friend, not your enemy.
+tags: [css, design]
+---
+
+# CSS is still awesome
+
+Modern CSS has features that make old JavaScript solutions obsolete.
+
+[image src="hero.png" alt="Abstract gradient" class="hero"]
+
+## The cascade
+
+The cascade is not a bug — it's the feature that makes design systems possible.
+```
+
+Front matter at the top of each `.md` file provides **page metadata**: the title used in `<title>` and Open Graph tags, the publication date, the description for search engines, tags for collection filtering, and any custom data your layout components need.
+
+<Tip>
+Any YAML key you add to front matter is available as a template variable in your layout components, making it straightforward to display author names, hero images, or custom badges without extra code.
+</Tip>
+
+## Applying layouts to content pages
+
+Layout components live in `@shared/ui/` (site-wide) or in a `ui/` sub-directory scoped to a specific app. They are plain `.html` files that use the Nue component syntax and declare themselves as library files:
+
+```html
+<!doctype html lib>
+
+<header>
+  <a href="/">{ author }</a>
+</header>
+
+<footer>
+  © Copyright { new Date().getFullYear() } / { author }
+</footer>
+```
+
+The `lib` doctype tells Nue this file contains reusable layout slots. Nue's page renderer recognises named slots — `header`, `footer`, `aside`, `banner`, `pagehead`, `pagefoot`, `beside`, and others — and inserts the matching component into the correct position in the rendered HTML shell automatically.
+
+## Content collections
+
+Collections let you query a set of Markdown pages and expose the results as template data. You define them in `site.yaml` (or `app.yaml`) under the `collections` key:
+
+```yaml
+collections:
+  blog:
+    include: [posts/]
+    require: [title]
+    sort: date desc
+
+  design_docs:
+    include: [docs/]
+    tags: [design]
+    sort: order
+```
+
+Each collection definition supports these fields:
+
+| Field | Description |
+|---|---|
+| `include` | Path patterns to match. A page is included if its path contains any of the listed strings. |
+| `require` | Front matter fields that must be present. Pages missing any required field are excluded. |
+| `tags` | Front matter tag values to filter by. A page must have at least one matching tag to qualify. |
+| `skip` | Front matter fields whose presence causes the page to be excluded (e.g., `skip: [draft]`). |
+| `sort` | Field and optional direction: `"date desc"` or `"order"` (ascending by default). |
+
+Once defined, a collection is available in your templates under the name you gave it:
+
+```html
+<!doctype html>
+
+<article>
+  <ul>
+    <li :each="page in blog">
+      <a href="{ page.url }">
+        <time>{ page.date }</time>
+        <h3>{ page.title }</h3>
+      </a>
+    </li>
+  </ul>
+</article>
+```
+
+<Note>
+Collection items include all front matter fields plus `url`, `dir`, and `slug` properties derived from the file path, so you always have a valid link target without any extra configuration.
+</Note>
+
+## Sitemap and RSS feed generation
+
+Nue generates a standard XML sitemap at `/sitemap.xml` and an RSS feed at `/feed.xml` when you enable them in `site.yaml`. No plugins or extra packages are needed.
+
+### Sitemap
+
+```yaml
+site:
+  origin: https://example.com
+
+sitemap:
+  enabled: true
+  skip: [draft, hidden]
+```
+
+When `sitemap.enabled` is `true`, every `.md` page in the project is listed in the sitemap with its `<loc>` and `<lastmod>` (the file modification time). Pages whose front matter contains any field listed in `skip` are omitted.
+
+### RSS feed
+
+```yaml
+rss:
+  enabled: true
+  title: My Blog
+  description: Latest articles on web development
+  collection: blog
+```
+
+The RSS feed is generated from the collection named in `rss.collection`. Each item in the feed uses the page's `title`, `description` (or `desc`), `date` (or `pubDate`), and URL. The `<link>` and item `<link>` elements are prefixed with `site.origin`, so that value must be set for valid absolute URLs.
+
+When `rss.enabled` is `true`, Nue also injects a `<link rel="alternate" type="application/rss+xml">` tag into the `<head>` of every rendered page.
+
+## Front matter reference
+
+The following front matter fields have built-in meaning in Nue:
+
+| Field | Effect |
+|---|---|
+| `title` | Sets `<title>`, `og:title`, and is rendered via `title_template` if configured |
+| `description` / `desc` | Sets `<meta name="description">` and `og:description` |
+| `date` / `pubDate` | Sets `article:published_time` meta and is used in RSS items |
+| `author` | Sets `<meta name="author">` |
+| `og_image` / `og` | Sets the `og:image` meta tag |
+| `robots` | Sets `<meta name="robots">` |
+| `heading_ids` | Enables or disables anchor IDs on headings for this page |
+| `sections` | Wraps top-level content blocks in `<section>` elements |
+
+Any additional keys become available as template variables in layout components and are included in collection item objects.
+
+<CardGroup cols={2}>
+  <Card title="Nuemark syntax" icon="text" href="/packages/nuemark/syntax">
+    Complete reference for all Nuemark extensions, tags, and built-in components.
+  </Card>
+  <Card title="Data collections" icon="database" href="/guides/data-collections">
+    Advanced collection configuration, filtering patterns, and sorting options.
+  </Card>
+  <Card title="Layout system" icon="layout-template" href="/guides/layouts">
+    How named layout slots, lib components, and the page render pipeline work together.
+  </Card>
+  <Card title="Project structure" icon="folder-tree" href="/concepts/project-structure">
+    Where to place content files, layout components, and configuration.
+  </Card>
+</CardGroup>

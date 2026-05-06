@@ -1,0 +1,213 @@
+---
+title: "Nueglow: CSS-First Syntax Highlighting for the Web"
+description: "Nueglow generates semantic HTML from code blocks so your CSS controls syntax colors. Universal language support, no grammar files, complete theme in under 3KB."
+---
+
+Nueglow is a syntax highlighter built for CSS developers rather than code editor authors. Instead of shipping language-specific grammar files and bundled color themes, Nueglow outputs semantic HTML — keywords become `<b>`, strings become `<em>`, comments become `<sup>` — and your own CSS controls the colors. The result is a highlighter that integrates naturally with any design system, supports virtually any language, and weighs less than 3KB of CSS.
+
+## The Problem with Existing Highlighters
+
+Most popular syntax highlighters were designed for code editors first and adapted to the web as an afterthought:
+
+<CardGroup cols={2}>
+  <Card title="Massive bundles" icon="box">
+    Tools like Shiki ship 14MB across 44 packages. Each language requires its own grammar file with thousands of regex rules.
+  </Card>
+  <Card title="Theme lock-in" icon="lock">
+    Themes arrive as giant JSON files with 300+ predefined colors. Fitting them into your design system means fighting their structure.
+  </Card>
+  <Card title="Grammar complexity" icon="file-code">
+    HTML grammar alone spans 2000+ lines of regex patterns. Adding a new language means wiring another massive grammar file.
+  </Card>
+  <Card title="Wrong abstraction layer" icon="layer-group">
+    Editor-first tools assume you want their themes and their markup. Your design system becomes an afterthought.
+  </Card>
+</CardGroup>
+
+## Why Nueglow
+
+Nueglow takes a different approach: instead of per-language grammars, it recognizes common syntactic patterns that appear in virtually every programming language.
+
+**Universal language support** — Works with JavaScript, TypeScript, Python, HTML, CSS, YAML, JSON, Markdown, Bash, SQL, and any other syntax. No grammar files are required for new languages.
+
+**Language-agnostic parsing** — Nueglow identifies patterns: quoted strings, line and block comments, keywords, operators, function calls, numeric values. These patterns are universal, so one parser covers all languages.
+
+**Semantic HTML output** — The output uses plain HTML elements. Your CSS assigns meaning to each element type. No class soup, no `data-*` attributes, no inline styles.
+
+**Design system friendly** — There are only 10–15 HTML elements to style. Nueglow plugs into your design system's existing color tokens instead of replacing them.
+
+**Lightweight** — Complete highlighting for all languages in under 3KB of CSS. No JavaScript runtime in the browser, no theme bundles to download.
+
+## How It Works
+
+Nueglow parses each line of code into tokens and wraps each token in a semantic HTML element. The mapping is fixed and predictable:
+
+| Code pattern | HTML element | Default role |
+|---|---|---|
+| Keywords (`const`, `import`, `return`, …) | `<strong>` | Accent color |
+| Strings and string-like values | `<em>` | Secondary color |
+| Comments (line and block) | `<sup>` | Muted/italic |
+| Variable names, function calls | `<b>` | Primary color |
+| Brackets and special characters | `<i>` | Subdued |
+| Headings, special tokens | `<label>` | Bold/bright |
+| Marked/highlighted spans | `<mark>` | Background highlight |
+
+The final output is wrapped in a `<code>` element with a `language` attribute:
+
+```html
+<code language="js">
+<strong>const</strong> <b>greet</b>(<em>'world'</em>) <i>=></i> {
+  <strong>return</strong> <em>`Hello, ${<b>world</b>}!`</em>
+}
+</code>
+```
+
+## Semantic HTML Element Reference
+
+```html
+<pre>
+  <b>variable</b>          <!-- primary color -->
+  <em>"string"</em>        <!-- secondary color -->
+  <strong>keyword</strong> <!-- accent color -->
+  <i>{</i>                 <!-- brackets/chars -->
+  <sup>// comment</sup>    <!-- comments, italic -->
+  <label>@special</label>  <!-- special emphasis -->
+  <mark>highlighted</mark> <!-- marked code -->
+</pre>
+```
+
+## Integration with Nue
+
+In Nue projects, Nueglow is used automatically for all fenced code blocks in [Nuemark](/packages/nuemark/overview) content. No configuration is needed — code blocks are highlighted at build time and the CSS is served from the design system's stylesheet.
+
+```md
+```js
+import { state } from 'state'
+state.view = 'dashboard'
+```
+```
+
+## Theming with CSS Custom Properties
+
+Nueglow exposes all colors as CSS custom properties on the `pre` element. Override any of them in your own stylesheet to match your design system:
+
+```css
+pre {
+  /* Background and base text */
+  --glow-bg-color: #20293A;
+  --glow-base-color: #a2aab1;
+
+  /* Token colors */
+  --glow-primary-color: #7dd3fc;    /* b — variable names */
+  --glow-secondary-color: #f472b6;  /* em — strings */
+  --glow-accent-color: #419fff;     /* strong — keywords */
+  --glow-char-color: #64748b;       /* i — brackets */
+  --glow-comment-color: #6f7a7d;    /* sup — comments */
+  --glow-special-color: #fff;       /* label — special */
+
+  /* Highlight and error */
+  --glow-marked-color: #2dd4bf26;   /* mark — highlighted spans */
+  --glow-error-color: red;          /* u — error underline */
+
+  /* Line numbers */
+  --glow-counter-color: #475569;    /* span::before */
+
+  /* Spacing */
+  --glow-padding: 1.5em;
+}
+```
+
+<Tabs>
+  <Tab title="Dark theme (default)">
+    ```css
+    pre {
+      --glow-bg-color: #20293A;
+      --glow-base-color: #a2aab1;
+      --glow-primary-color: #7dd3fc;
+      --glow-secondary-color: #f472b6;
+      --glow-accent-color: #419fff;
+      --glow-char-color: #64748b;
+      --glow-comment-color: #6f7a7d;
+      --glow-special-color: #fff;
+      --glow-marked-color: #2dd4bf26;
+      --glow-counter-color: #475569;
+    }
+    ```
+  </Tab>
+  <Tab title="Light theme">
+    ```css
+    pre {
+      --glow-bg-color: #f9f9f9;
+      --glow-base-color: #555;
+
+      /* brand coloring */
+      --glow-primary-color: #0068d6;
+      --glow-secondary-color: #bd2864;
+      --glow-accent-color: #456aff;
+
+      /* rare case — make it "pop" */
+      --glow-special-color: #7820bc;
+
+      /* shades of gray */
+      --glow-char-color: #8e989c;
+      --glow-comment-color: #9aa1a3;
+      --glow-counter-color: #bbb;
+
+      /* selection color */
+      --glow-marked-color: #51c6fe29;
+    }
+    ```
+  </Tab>
+</Tabs>
+
+## Line Markers
+
+Nueglow supports line-level markers for diffs and emphasis using a prefix syntax in fenced code blocks:
+
+| Prefix | HTML element | Meaning |
+|---|---|---|
+| `+` | `<ins>` | Inserted line (green) |
+| `-` | `<del>` | Deleted line (red) |
+| `>` | `<dfn>` | Highlighted/referenced line (blue) |
+
+Marker colors are also configurable via CSS custom properties:
+
+```css
+pre {
+  --glow-ins-color: 50, 210, 190;   /* RGB for inserted lines */
+  --glow-del-color: 250, 110, 130;  /* RGB for deleted lines */
+  --glow-line-color: 50, 180, 250;  /* RGB for highlighted lines */
+  --glow-line-opacity: 0.15;        /* Background opacity */
+}
+```
+
+## Inline Code Marking
+
+Within a code block, wrap content in `••` (double Alt+Q) to highlight an inline span:
+
+```
+const ••result•• = compute()
+```
+
+This produces a `<mark>` element around `result`, styled by `--glow-marked-color`. Use single `•` for error-underline (`<u>`).
+
+## Line Numbers
+
+Pass `numbered: true` to the `glow()` function to enable line numbers. Each line is wrapped in a `<span>` and numbered via CSS `counter-increment`:
+
+```js
+import { glow } from 'nue-glow'
+
+const html = glow(code, { language: 'js', numbered: true })
+```
+
+The line number column is styled via the `span::before` pseudo-element and `--glow-counter-color`.
+
+<CardGroup cols={2}>
+  <Card title="Nuemark Syntax" href="/packages/nuemark/syntax">
+    How fenced code blocks work in Nuemark content, where Nueglow is used automatically.
+  </Card>
+  <Card title="Design System" href="/concepts/design-system">
+    How to integrate Nueglow's CSS tokens with your project's design system.
+  </Card>
+</CardGroup>

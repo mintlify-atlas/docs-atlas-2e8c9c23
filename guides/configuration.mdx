@@ -1,0 +1,184 @@
+---
+title: "Configuring Your Nue Site: site.yaml and app.yaml"
+description: "How Nue's two-tier configuration works: global site.yaml keys, per-app app.yaml overrides, merge behavior, and production profile settings."
+---
+
+Nue uses a two-tier configuration system: a root-level `site.yaml` for global settings that apply across your entire project, and per-application `app.yaml` files that override or extend those settings for individual sections of your site. Configuration is parsed using [Nueyaml](/packages/nuemark/overview), a strict YAML dialect that avoids the surprising type coercions common in standard YAML.
+
+## site.yaml — global configuration
+
+The `site.yaml` file lives at the root of your project. If it does not exist, Nue also accepts an `index.md` or `index.html` at the root as a signal that the directory is a valid project. The keys in `site.yaml` that affect global behavior are drawn from the `SITE_CONF` list in `conf.js`:
+
+```yaml
+# site.yaml
+
+site:
+  origin: https://example.com
+  view_transitions: true
+  skip:
+    - drafts
+
+design:
+  layers:
+    - reset
+    - typography
+    - layout
+  inline_css: false
+
+server:
+  dir: "@shared/server"
+
+collections:
+  posts:
+    include:
+      - blog/
+    sort: date desc
+
+production:
+  robots: noindex
+
+port: 8080
+
+sitemap:
+  enabled: true
+  skip:
+    - draft
+
+links:
+  docs: https://nuejs.org/docs
+```
+
+<ParamField path="site" type="object">
+  Top-level site metadata. Supports `origin` (the canonical URL, used by the sitemap and RSS feed), `view_transitions` (enables the View Transitions API), and `skip` (additional path patterns to exclude from processing, beyond the built-in skip list).
+</ParamField>
+
+<ParamField path="design" type="object">
+  Controls visual layer ordering and CSS delivery. `layers` emits a CSS `@layer` declaration in the `<head>`. `inline_css: true` inlines all CSS into a `<style>` tag during production builds.
+</ParamField>
+
+<ParamField path="server" type="object">
+  Configuration for the user-supplied server-side code. `dir` sets the directory Nue looks in for your edge worker entry point (defaults to `@shared/server`).
+</ParamField>
+
+<ParamField path="collections" type="object">
+  Defines named content collections used to build lists such as blog post indexes. Each key becomes a collection name available as template data. See the [Data Collections guide](/guides/data-collections) for full options.
+</ParamField>
+
+<ParamField path="production" type="object">
+  Key-value pairs that are merged into `meta` when the site is built with `is_prod: true`. Useful for adding or overriding meta tags only in production (for example, `robots: noindex` on a staging origin).
+</ParamField>
+
+<ParamField path="port" type="number">
+  The port the development server listens on. Can also be set with the `--port` command-line flag; the flag takes precedence.
+</ParamField>
+
+<ParamField path="sitemap" type="object">
+  Controls sitemap generation. Set `enabled: true` to serve a `sitemap.xml`. The optional `skip` list names front matter fields — pages that carry any of those fields are excluded from the sitemap.
+</ParamField>
+
+<ParamField path="links" type="object">
+  Named URL shortcuts available to Nuemark content as link references.
+</ParamField>
+
+## app.yaml — per-application configuration
+
+Placing an `app.yaml` file inside an application directory lets you extend or override the global configuration for that section of the site. The keys allowed in `app.yaml` come from `ALL_CONF` — the full list adds `include`, `exclude`, `meta`, `content`, `import_map`, and `svg` to the site-level keys.
+
+```yaml
+# blog/app.yaml
+
+meta:
+  title_template: "%s — Nue Blog"
+  og_image: /images/blog-og.png
+
+content:
+  heading_ids: true
+  sections: true
+
+include:
+  - syntax-highlight
+
+exclude:
+  - analytics
+
+import_map:
+  vue: https://cdn.jsdelivr.net/npm/vue@3/dist/vue.esm-browser.js
+```
+
+<ParamField path="meta" type="object">
+  Merged (not replaced) into the global `meta` object. Keys set here override the same keys from `site.yaml`. Useful for per-section Open Graph defaults or title templates.
+</ParamField>
+
+<ParamField path="content" type="object">
+  Controls Nuemark rendering options for the application. `heading_ids: true` adds `id` attributes to headings; `sections: true` wraps top-level blocks in `<section>` elements.
+</ParamField>
+
+<ParamField path="include" type="array">
+  Path patterns for additional assets to include in pages within this application. Overrides any app-level `include` set previously.
+</ParamField>
+
+<ParamField path="exclude" type="array">
+  Path patterns for assets to exclude from pages within this application. Overrides any app-level `exclude` set previously.
+</ParamField>
+
+<ParamField path="import_map" type="object">
+  Browser import map entries injected into the `<head>` of every page in this application. Overrides the global `import_map`.
+</ParamField>
+
+<ParamField path="svg" type="object">
+  SVG processing options. `svg.process: true` enables SVG optimisation; `svg.fonts` controls font embedding.
+</ParamField>
+
+## Merge behavior
+
+When Nue resolves configuration for a specific page, it starts from the global `site.yaml` and applies the nearest `app.yaml` using three internal functions.
+
+**`mergeConf(site_conf, app_conf)`** — Deep-clones the site configuration, then calls `mergeValue` for every key in `app_conf`.
+
+**`mergeValue(conf, key, val)`** — Applies a single key from an app configuration:
+
+- Keys that appear only in `SITE_CONF` (`site`, `design`, `server`, `collections`, `production`, `port`, `sitemap`, `links`) are **never overridden** by an app config — they are site-wide only.
+- `meta` and `content` are **shallow-merged** so individual keys can be set per application without losing global defaults.
+- All other allowed keys (`include`, `exclude`, `import_map`, `svg`) are **replaced** outright.
+
+**`mergeData(dataset)`** — Collects non-configuration data (anything not in `ALL_CONF`) from all YAML files in the dependency chain and merges it into the template data object. Keys inside a `meta:` block are flattened directly into the data object.
+
+## Production overrides
+
+When you run a production build (`is_prod: true`), the `production` block from `site.yaml` is automatically merged into the `meta` object and then removed from the configuration:
+
+```yaml
+# site.yaml
+meta:
+  robots: index, follow
+
+production:
+  robots: noindex
+```
+
+In production, the rendered pages receive `robots: noindex`. In development, they receive `robots: index, follow`. This is the only time `production` is applied.
+
+## Default skip list
+
+Nue automatically excludes certain files and directories from processing regardless of your configuration. The built-in skip list is:
+
+```
+node_modules  .toml  .rs  .lock  package.json  .lockb  lock.yaml  README.md  Makefile
+```
+
+The server directory (`@shared/server` by default) and `@shared/test` are also skipped. You can extend this list with `site.skip` in `site.yaml`.
+
+<CardGroup cols={2}>
+  <Card title="Project structure" icon="folder" href="/concepts/project-structure">
+    Understand how Nue lays out files and directories.
+  </Card>
+  <Card title="Data collections" icon="database" href="/guides/data-collections">
+    Configure and query collections of content pages.
+  </Card>
+  <Card title="Routing" icon="route" href="/guides/routing">
+    See how file paths map to URLs and how the dev server handles requests.
+  </Card>
+  <Card title="CLI options" icon="terminal" href="/cli/options">
+    View all command-line flags including --port and --clean.
+  </Card>
+</CardGroup>

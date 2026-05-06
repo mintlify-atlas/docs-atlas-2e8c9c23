@@ -1,0 +1,154 @@
+---
+title: "Nuestate: URL-First State Management for SPAs"
+description: "Nuestate keeps application state in the URL by default, so bookmarking, sharing, and browser back/forward navigation work automatically without extra sync code."
+---
+
+Nuestate is a state management library built around a single idea: the URL is the right place for application state. Most state management solutions treat the URL as an afterthought — you set up your state, then write extra code to sync it with the URL, handle `popstate` events, and support bookmarking. Nuestate inverts this. State lives in the URL by default, and browser features like back/forward navigation, bookmarks, and shareable links work automatically as a result.
+
+## Why URL-First State Management
+
+When state lives in JS memory, users lose context on refresh, can't share links to specific app states, and the browser back button doesn't navigate through your application's view changes. URL-first state solves all of these at once:
+
+<CardGroup cols={2}>
+  <Card title="Bookmarking" icon="bookmark">
+    Any application state can be bookmarked. Users return to exactly the same view they left.
+  </Card>
+  <Card title="Sharing" icon="share">
+    Send someone a URL and they see exactly what you see — no extra steps needed.
+  </Card>
+  <Card title="Browser Navigation" icon="arrow-left">
+    Back and forward buttons move through state changes as natural history entries.
+  </Card>
+  <Card title="No Sync Code" icon="ban">
+    No need to write manual `history.pushState` calls or URL serialization logic.
+  </Card>
+</CardGroup>
+
+## Installation and Import
+
+Nuestate is available as the `nuestate` package. In your application JavaScript, import the `state` proxy object:
+
+```js
+import { state } from 'state'
+```
+
+<Note>
+  In Nue apps, `'state'` resolves to the Nuestate module automatically. The `state` export is a JavaScript Proxy that intercepts property reads and writes to route them through the correct storage backend.
+</Note>
+
+## Reading and Writing State
+
+State properties are read and written as ordinary JavaScript property accesses. Assignments automatically update the URL:
+
+```js
+// Write state — URL updates to include view=users
+state.view = 'users'
+
+// Chain writes — URL becomes ?view=users&search=john
+state.search = 'john'
+
+// Read state
+console.log(state.view)    // 'users'
+console.log(state.search)  // 'john'
+```
+
+The URL is updated using `history.pushState` for route parameter changes (creating a new browser history entry) and `history.replaceState` for query parameter changes (updating the URL without adding a new history entry).
+
+## Configuring State Storage
+
+By default, Nuestate stores state in memory. Use `state.setup()` to configure where specific keys live. There are four storage backends:
+
+```js
+state.setup({
+  route: '/app/:section/:id',
+  query: ['search', 'filter', 'page'],
+  session: ['user', 'preferences'],
+  local: ['theme', 'language']
+})
+```
+
+**Route parameters** (`:section`, `:id`) map to segments of the URL path:
+
+```js
+state.section = 'products'
+state.id = '123'
+// URL path becomes: /app/products/123
+```
+
+**Query parameters** appear in the URL search string:
+
+```js
+state.search = 'shoes'
+// URL becomes: /app/products/123?search=shoes
+```
+
+**Session storage** keys persist in `sessionStorage` across page reloads within the tab:
+
+```js
+state.user = 'alice'
+// Stored in sessionStorage['$state']
+```
+
+**Local storage** keys persist in `localStorage` across tabs and restarts:
+
+```js
+state.theme = 'dark'
+// Stored in localStorage['$state']
+```
+
+<Tip>
+  Keys not listed in any of the four arrays fall back to in-memory storage. They are available during the session but are not persisted or reflected in the URL.
+</Tip>
+
+## Listening to State Changes
+
+Use `state.on()` to subscribe to changes on specific state keys. The handler receives a `changes` object containing only the keys that changed:
+
+```js
+state.on('search filter', async (changes) => {
+  const results = await fetchResults(changes.search, changes.filter)
+  state.results = results
+})
+```
+
+The first argument is a space-separated string of key names to watch. The handler fires whenever any of those keys change — whether from direct assignment, URL navigation, or `popstate` events.
+
+## Autolink: SPA Navigation from `<a>` Tags
+
+Pass `autolink: true` to `state.setup()` to make standard `<a href>` elements trigger SPA navigation instead of full page reloads:
+
+```js
+state.setup({
+  route: '/app/:section',
+  query: ['search'],
+  autolink: true
+})
+```
+
+When a link is clicked, Nuestate checks whether its `href` matches the configured route pattern. If it does, it intercepts the click, updates state, and prevents the default navigation.
+
+## HTML Bindings
+
+Use state values directly in Nue component templates with standard DOM event bindings:
+
+```html
+<input
+  value="{ state.search }"
+  :oninput="state.search = $event.target.value"
+>
+```
+
+This creates a two-way binding: the input's value reflects `state.search`, and typing updates `state.search` (which also updates the URL).
+
+## Browser Navigation (popstate)
+
+Nuestate automatically handles the browser's `popstate` event. When the user navigates back or forward, the URL changes, and Nuestate fires the appropriate `state.on()` handlers with the restored values — no extra code needed.
+
+<CardGroup cols={2}>
+  <Card title="Nuestate API Reference" href="/packages/nuestate/api">
+    Complete API docs for `state.setup()`, `state.on()`, `state.off()`, `state.emit()`, and the `state.data` getter.
+  </Card>
+  <Card title="Single-Page Apps" href="/concepts/single-page-apps">
+    How Nuestate fits into Nue's overall SPA architecture.
+  </Card>
+</CardGroup>

@@ -1,0 +1,58 @@
+---
+title: "Introduction to Nue: The UNIX of the Web"
+description: "Nue is a complete web framework in under 1MB. Build content sites, SPAs, and full-stack apps with pure separation of concerns and instant hot reload."
+---
+
+Nue is a web framework built around the idea that web development doesn't have to be complicated. Where modern stacks require hundreds of packages, 400MB of dependencies, and hours of configuration before writing a single line of code, Nue lets you start with a single file and grow from there. It applies the UNIX philosophy to the web: small tools that do one thing well, composable into a complete system.
+
+## What Nue gives you
+
+**Instant start** — Create `index.html` or `index.md` in a directory and run `nue`. No setup, no configuration file required, no waiting.
+
+**Content sites** — Build front pages, documentation, blogs, and marketing pages using Nuemark content, layout modules, and a design system that enforces visual consistency across every page.
+
+**Single-page apps** — Write semantic HTML with dynamic expressions and import business logic from pure JavaScript modules. Your design system handles all presentation, keeping UI code separate from application code.
+
+**Universal hot reload** — Nue watches content, CSS, layouts, data files, components, server routes, and configurations. Every save triggers an instant browser update, across the entire stack.
+
+**1MB footprint** — The entire Nue ecosystem installs as a single global package under 1MB. No node_modules folder with hundreds of transitive dependencies.
+
+## How Nue differs from React and Next.js
+
+React and Next.js mix concerns together: markup, styles, and business logic live inside the same component. Nue enforces a strict separation: business logic belongs in JS modules, structure in HTML, and design in CSS. This mirrors how the web was designed to work.
+
+In practical terms, migrating to Nue means going from 500MB or more of `node_modules` to a 1MB global install. Builds that took seconds finish in milliseconds. Pages that shipped hundreds of kilobytes ship a fraction of that.
+
+<CardGroup cols={2}>
+  <Card title="Quickstart" icon="rocket" href="/quickstart">
+    Build a working site from scratch in minutes.
+  </Card>
+  <Card title="Installation" icon="wrench" href="/installation">
+    System requirements and how to install Nue globally.
+  </Card>
+  <Card title="Core concepts" icon="book" href="/concepts/project-structure">
+    Understand how Nue projects are structured and how the pieces fit together.
+  </Card>
+  <Card title="Packages" icon="box" href="/packages/nuemark/overview">
+    Explore the individual packages that make up the Nue ecosystem.
+  </Card>
+</CardGroup>
+
+## The Nue packages
+
+Nue is composed of focused, independently published packages. The `nuekit` package is the main entry point and includes all of the following as dependencies:
+
+| Package | Purpose |
+|---------|---------|
+| **nuemark** | Markdown-extended content language used for pages and blog posts |
+| **nuedom** | Component system for building reactive UI with semantic HTML |
+| **nuestate** | Lightweight application state management for single-page apps |
+| **nue-glow** | Syntax highlighting for code blocks |
+| **nueyaml** | YAML parsing for configuration files and front matter |
+| **nue-edgeserver** | Development and preview server |
+
+Each package can be explored individually under the [Packages](/packages/nuemark/overview) tab.
+
+<Note>
+  Nue version 2 is currently in beta. The `nuekit` package version tracks the overall framework release.
+</Note>

@@ -1,0 +1,560 @@
+---
+title: "Nuemark Syntax Reference: Blocks, Tags, and Inline"
+description: "Complete Nuemark syntax reference covering block structures, tag syntax, inline formatting extensions, front matter, and all built-in components."
+---
+
+Nuemark is a superset of standard Markdown. Everything that works in CommonMark continues to work, and Nuemark adds block structures, a custom tag system, and inline extensions on top. This page documents every construct the parser recognises, extracted directly from the source.
+
+## Front matter
+
+Place a YAML block between two `---` lines at the very start of a document to set metadata. The YAML is parsed and returned as the `meta` object when you call `parseNuemark`.
+
+```markdown
+---
+title: My Article
+description: A short summary for SEO.
+author: Ada Lovelace
+published: 2026-01-15
+---
+
+Document content starts here.
+```
+
+If `title` is not present in front matter, Nuemark automatically uses the text of the first `h1` heading. If `description` is absent, it uses the text of the first paragraph.
+
+<Note>
+  Front matter must start on line 1. Any non-blank line before the opening `---` causes the block to be treated as regular content.
+</Note>
+
+## Standard Markdown
+
+All standard Markdown constructs are fully supported.
+
+### Headings
+
+```markdown
+# Heading level 1
+## Heading level 2
+### Heading level 3
+#### Heading level 4
+```
+
+### Emphasis and strong
+
+Nuemark supports multiple delimiter styles. Triple delimiters produce combined bold-italic.
+
+```markdown
+*italic* or _italic_
+**bold** or __bold__
+***bold italic*** or ___bold italic___
+```
+
+### Additional inline formatting
+
+Beyond standard Markdown, Nuemark recognises these inline delimiters:
+
+| Syntax | Element | Purpose |
+| --- | --- | --- |
+| `` `code` `` | `<code>` | Inline code |
+| `~strikethrough~` | `<s>` | Strikethrough text |
+| `\|highlight\|` | `<mark>` | Highlighted text |
+| `"quoted"` | `<q>` | Inline quotation |
+| `•bold•` | `<b>` | Bold (bullet-delimited) |
+
+```markdown
+This is ~deleted~ and this is |highlighted|.
+She said "hello" and it was `code`.
+```
+
+### Links
+
+Standard inline and reference-style links work as in CommonMark. Link titles are supported using double quotes inside the URL.
+
+```markdown
+[Inline link](/page)
+[Link with title](/page "Page title")
+[Reference link][ref-label]
+
+[ref-label]: /page "Optional title"
+```
+
+### Images
+
+```markdown
+![Alt text](/images/photo.jpg)
+![Alt text with title](/images/photo.jpg "Caption text")
+```
+
+Standard image syntax renders with `loading="lazy"` added automatically.
+
+### Lists
+
+Unordered lists use `-` or `*` as markers. Ordered lists use `1.`, `2.`, etc.
+
+```markdown
+- First item
+- Second item
+  - Nested item
+
+1. Step one
+2. Step two
+3. Step three
+```
+
+List items can contain nested blocks. Indent content under an item to associate it with that item.
+
+### Blockquotes
+
+```markdown
+> This is a blockquote.
+> It can span multiple lines.
+```
+
+Blockquote content is parsed recursively, so nested Markdown and tags work inside quotes.
+
+### Code blocks
+
+Fenced code blocks use triple backticks with an optional language name.
+
+````markdown
+```javascript
+const greeting = 'hello'
+```
+````
+
+Nuemark passes code blocks through the `nue-glow` syntax highlighter. You can add a caption by passing it after the language name:
+
+````markdown
+```javascript "Example caption"
+const greeting = 'hello'
+```
+````
+
+You can also add line numbers:
+
+````markdown
+```javascript numbered
+function greet(name) {
+  return `Hello, ${name}`
+}
+```
+````
+
+Both `numbered` and a quoted caption can be combined:
+
+````markdown
+```javascript numbered "greet.js"
+function greet(name) {
+  return `Hello, ${name}`
+}
+```
+````
+
+### Tables
+
+Standard Markdown pipe tables with a separator row for the header:
+
+```markdown
+| Name    | Type    | Required |
+| ------- | ------- | -------- |
+| `src`   | string  | Yes      |
+| `alt`   | string  | No       |
+```
+
+A separator row (`| --- |`) directly after the first row marks it as a header row.
+
+### Thematic breaks
+
+Any of the following produce a `<hr>`:
+
+```markdown
+---
+***
+___
+- - -
+* * *
+```
+
+<Note>
+  `---` also acts as a **section separator** when Nuemark detects section structure. See the [Sections](#sections) section below.
+</Note>
+
+### Footnotes
+
+Define a footnote with a reference-style label beginning with `^`:
+
+```markdown
+The claim is well supported.[^source]
+
+[^source]: Author, *Title*, Publisher, 2024.
+```
+
+Footnotes render as a numbered `<ol role="doc-endnotes">` at the end of the document.
+
+## Block-level tag syntax
+
+Nuemark's block tags are the primary extension point. A block tag occupies its own line, enclosed in square brackets:
+
+```markdown
+[tag-name arg1 arg2 key="value"]
+```
+
+The tag name can include CSS class names and an ID using the same shorthand as CSS selectors:
+
+```markdown
+[tag-name.my-class#my-id]
+[image.hero src="photo.jpg"]
+```
+
+A block tag can have a body. Any lines indented beneath the tag are its body content. Body content is parsed recursively as Nuemark blocks.
+
+```markdown
+[block.callout]
+  This content is **inside** the block tag.
+
+  It can contain multiple paragraphs.
+```
+
+A block tag can also receive YAML data as its body when the indented content parses as valid YAML:
+
+```markdown
+[table]
+  head: true
+  rows:
+    - [Name, Score]
+    - [Alice, 95]
+    - [Bob, 82]
+```
+
+### Inline tag syntax
+
+Tags can also appear inline within paragraphs using the same bracket syntax:
+
+```markdown
+Click [button label="Go" href="/start"] to continue.
+```
+
+### Tag arguments
+
+Arguments follow the tag name. String values use single or double quotes. Bare words become boolean `true`. Numeric strings are coerced to numbers. The bare default argument (no key) is stored as `_`.
+
+```markdown
+[image "photo.jpg" width=800 lazy]
+[video src="clip.mp4" autoplay muted]
+[accordion open=0]
+```
+
+### Attribute shorthand
+
+Use CSS selector syntax on the tag name itself to set `id` and `class`:
+
+```markdown
+[block.hero#intro]
+[image.rounded src="photo.jpg"]
+```
+
+## Built-in tags
+
+Nuemark includes built-in tags for the most common web content patterns. All are invoked with the block tag syntax above.
+
+### image
+
+Renders a responsive `<figure>` with optional caption, link wrapping, and art-direction via `<picture>`.
+
+```markdown
+[image src="hero.jpg" alt="Hero image"]
+[image "hero.jpg" caption="Photo caption"]
+[image "hero.jpg" href="/gallery" width=1200 height=600]
+```
+
+For art-direction (different images at different viewport widths), provide both `small` and a main source. The `offset` value (default `750`) sets the breakpoint in pixels:
+
+```markdown
+[image large="hero-desktop.jpg" small="hero-mobile.jpg" offset=640]
+```
+
+**Supported arguments:**
+
+| Argument | Description |
+| --- | --- |
+| `src` or first bare arg | Path to the image file |
+| `alt` | Alt text (also used as `caption` if `caption` is absent) |
+| `caption` | Text for the `<figcaption>` element |
+| `href` | Wraps the image in an `<a>` link |
+| `width` / `height` | Explicit pixel dimensions |
+| `size` | Shorthand dimension string, e.g. `"800x600"` |
+| `small` | Mobile image path for art direction |
+| `offset` | Viewport breakpoint for art direction (default `750`) |
+| `loading` | `lazy` (default) or `eager` |
+
+### !
+
+A shortcut that automatically renders as `image` or `video` based on the file extension:
+
+```markdown
+[! "photo.jpg"]
+[! "clip.mp4"]
+```
+
+### video
+
+Renders a `<video>` element with HTML media attributes.
+
+```markdown
+[video src="clip.mp4" controls]
+[video "clip.mp4" autoplay muted loop poster="thumb.jpg"]
+```
+
+**Supported arguments:** `src`, `autoplay`, `controls`, `loop`, `muted`, `poster`, `preload`, `width`.
+
+### table
+
+Renders a `<table>` element. Data can be provided inline as the tag body:
+
+```markdown
+[table caption="Pricing tiers"]
+  Name    | Starter | Pro
+  ---
+  Price   | Free    | $9/mo
+  Storage | 1 GB    | 10 GB
+```
+
+The separator row (`---`) after the first row marks it as a header. A separator before the last row marks it as a footer.
+
+Alternatively, pass a `rows` array as YAML data in the tag body:
+
+```markdown
+[table]
+  head: true
+  rows:
+    - [Name, Price]
+    - [Starter, Free]
+    - [Pro, $9/mo]
+```
+
+The `wrapper` argument wraps the table in a `<div class="...">`.
+
+### accordion
+
+Renders a set of `<details>`/`<summary>` elements. Each section inside the body becomes one collapsible panel. Sections are separated by `---` or by heading levels.
+
+```markdown
+[accordion]
+  ### What is Nuemark?
+
+  Nuemark is a Markdown flavour for rich content.
+
+  ### How do I install it?
+
+  Run `npm install nuemark`.
+```
+
+The `open` argument controls which panel starts open. `open=true` opens the first panel; `open=1` opens the second (zero-indexed).
+
+```markdown
+[accordion name="faq" open=true]
+  ### First question
+  First answer.
+
+  ### Second question
+  Second answer.
+```
+
+The `name` argument sets a `name` attribute on each `<details>` element, which browsers use to create an exclusive accordion (only one panel open at a time).
+
+### block
+
+A generic container that renders as `<div>` (or `<dialog>` when `popover` is set). Sections inside are each wrapped in a child `<div>`. Use it to create layout regions.
+
+```markdown
+[block.hero]
+  # Big headline
+
+  Supporting text here.
+```
+
+With multiple sections:
+
+```markdown
+[block.split-layout]
+  ## Left column
+  Left content.
+
+  ---
+
+  ## Right column
+  Right content.
+```
+
+### list
+
+Renders a `<ul>` where each section of the body becomes a `<li>`. Useful for rich list items that contain headings, images, or multiple paragraphs.
+
+```markdown
+[list.feature-list]
+  ### Fast builds
+  Under 100ms for most projects.
+
+  ### Hot reload
+  Every asset type triggers instant updates.
+```
+
+The `wrapper` argument wraps the list in a `<div class="...">`.
+
+### define
+
+Renders a `<dl>` definition list. Each section becomes a `<dt>`/`<dd>` pair, where the heading is the term and the remaining content is the definition.
+
+```markdown
+[define]
+  ### Content-first {#content-first}
+  An approach where writing and structure come before implementation.
+
+  ### Hot reload
+  Automatic browser update when source files change.
+```
+
+Headings with an `id` attribute generate named anchors for linking directly to a definition.
+
+### svg
+
+Inlines an SVG file by path. The `<svg>` element gets a `class="icon"` attribute added automatically.
+
+```markdown
+[svg src="icons/logo.svg"]
+[svg "icons/logo.svg"]
+```
+
+### icon
+
+Renders an SVG icon, either by inlining a file or by referencing an SVG symbol.
+
+```markdown
+[icon src="star"]
+[icon symbol="chevron-right"]
+```
+
+When using `src`, the `.svg` extension is added automatically. When `icon_dir` is configured, relative paths are resolved from that directory. When using `symbol`, renders `<svg class="icon icon-{symbol}"><use href="#{symbol}"/></svg>`.
+
+### object
+
+Renders an `<object>` element inside a `<figure>`. Supports `href` to wrap in a link. The MIME type is inferred from the file extension.
+
+```markdown
+[object "chart.html"]
+[object src="chart.pdf" width=800 height=600]
+```
+
+## Inline variable expressions
+
+Insert data values inline using `{ }` syntax. The expression inside the braces is evaluated against the `data` object passed to the renderer:
+
+```markdown
+Hello, { user.name }. You have { notifications.count } new messages.
+```
+
+Variable expressions are silently empty if the key does not exist or the expression throws.
+
+## Inline attribute syntax
+
+Attach an `id` or CSS class names to the preceding heading using `{ }` immediately after the heading text:
+
+```markdown
+## My section heading { #my-section .highlight }
+```
+
+This sets `id="my-section"` and `class="highlight"` on the `<h2>` element.
+
+## Reference links
+
+Define reusable link targets below the content. Reference links are resolved at render time:
+
+```markdown
+See the [Nuemark overview][overview] for more.
+
+[overview]: /packages/nuemark/overview "Nuemark overview"
+```
+
+External links with a title use the same format as standard Markdown reference links:
+
+```markdown
+[spec]: https://spec.commonmark.org "CommonMark specification"
+```
+
+## Sections
+
+Nuemark automatically divides a document into sections when it detects separators or headings at specific levels. This powers the `sections` render option.
+
+**Separator-based sections:** Any `---` thematic break creates a section boundary:
+
+```markdown
+First section content.
+
+---
+
+Second section content.
+```
+
+**Heading-based sections:** When the document contains `h1` or `h2` headings, each heading starts a new section. When only `h3` headings are present at the top level, each `h3` starts a section.
+
+When the `sections` option is passed to `render()`, each section is wrapped in a `<section>` element:
+
+```javascript
+doc.render({ sections: ['hero', 'features', 'pricing'] })
+// Each section gets the corresponding class name
+```
+
+## Custom tags
+
+Register custom tags by passing a `tags` object to the render options. Each tag is a function called with `this` bound to a rendering API object.
+
+```javascript
+import { nuemark } from 'nuemark'
+
+const html = nuemark(content, {
+  tags: {
+    callout(data) {
+      const { type = 'info' } = data
+      return `<div class="callout callout-${type}">${this.innerHTML}</div>`
+    }
+  }
+})
+```
+
+Use it in content:
+
+```markdown
+[callout type="warning"]
+  This action cannot be undone.
+```
+
+**The `this` API inside a tag function:**
+
+| Property | Type | Description |
+| --- | --- | --- |
+| `this.attr` | `object` | HTML attributes from the tag spec (id, class, style, etc.) |
+| `this.data` | `object` | Merged data from tag arguments, tag body YAML, and page data |
+| `this.blocks` | `array` | Parsed child blocks from the tag body |
+| `this.sections` | `array \| null` | Child blocks divided into sections (by `---` or heading level) |
+| `this.innerHTML` | `string` | Body rendered to an HTML string |
+| `this.render(blocks)` | `function` | Renders an array of parsed blocks to HTML |
+| `this.renderInline(str)` | `function` | Renders an inline Nuemark string to HTML |
+| `this.opts` | `object` | Full render options passed to the document renderer |
+| `this.tags` | `object` | All registered tags (built-in and custom, merged) |
+
+Data binding with `:key` prefix forwards page-level data into a tag argument:
+
+```markdown
+[table :rows="pricing_table"]
+```
+
+The `:rows` argument resolves `pricing_table` from the page data object, so `rows` receives the array value rather than the string `"pricing_table"`.
+
+<CardGroup cols={2}>
+  <Card title="Nuemark overview" icon="markdown" href="/packages/nuemark/overview">
+    Public API reference, installation, and integration with the Nue framework.
+  </Card>
+  <Card title="Content sites" icon="file-lines" href="/concepts/content-sites">
+    How Nue uses Nuemark to power blogs, documentation, and marketing pages.
+  </Card>
+</CardGroup>

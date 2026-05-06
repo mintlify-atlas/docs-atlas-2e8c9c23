@@ -1,0 +1,242 @@
+---
+title: "Nuestate API Reference: Methods and Configuration"
+description: "Complete API reference for Nuestate — setup config, state.on/off event subscriptions, emit, direct property access, and the state.data getter."
+---
+
+Nuestate exposes a single `state` object — a JavaScript Proxy — that routes property reads and writes to the correct storage backend. This page documents every method and property on the `state` object, based on the `src/state.js` source.
+
+```js
+import { state } from 'state'
+```
+
+---
+
+## `state.setup(config)`
+
+Configures where different pieces of state live. Call this once at application startup, before reading or writing any state values.
+
+<ParamField body="config" type="object">
+  Configuration object. All fields are optional.
+
+  <ParamField body="route" type="string">
+    URL path pattern with named parameters prefixed by `:`. Route parameters update the URL path segment when their corresponding state key is assigned.
+
+    ```js
+    state.setup({ route: '/app/:section/:id' })
+
+    state.section = 'products'
+    state.id = '123'
+    // URL path: /app/products/123
+    ```
+  </ParamField>
+
+  <ParamField body="query" type="string[]">
+    Array of state key names to store as URL query parameters. Query parameter changes use `history.replaceState` so they appear in the URL search string.
+
+    ```js
+    state.setup({ query: ['search', 'filter', 'page'] })
+
+    state.search = 'shoes'
+    // URL: /app/products/123?search=shoes
+    ```
+  </ParamField>
+
+  <ParamField body="session" type="string[]">
+    Array of state key names to persist in `sessionStorage`. These values survive page reloads within the same browser tab but are cleared when the tab is closed.
+
+    ```js
+    state.setup({ session: ['user', 'preferences'] })
+
+    state.user = 'alice'
+    // Stored in sessionStorage under the '$state' key
+    ```
+  </ParamField>
+
+  <ParamField body="local" type="string[]">
+    Array of state key names to persist in `localStorage`. These values survive across tabs, page reloads, and browser restarts.
+
+    ```js
+    state.setup({ local: ['theme', 'language'] })
+
+    state.theme = 'dark'
+    // Stored in localStorage under the '$state' key
+    ```
+  </ParamField>
+
+  <ParamField body="memory" type="string[]">
+    Array of state key names to keep in memory only. These are not persisted and not reflected in the URL. Useful for transient UI state that should reset on navigation.
+
+    ```js
+    state.setup({ memory: ['results', 'loading'] })
+    ```
+  </ParamField>
+
+  <ParamField body="autolink" type="boolean">
+    When `true`, Nuestate intercepts clicks on `<a href>` elements whose `href` matches the configured `route` pattern, converting them into SPA navigation instead of full page loads.
+
+    ```js
+    state.setup({ route: '/app/:section', autolink: true })
+    // Standard <a href="/app/settings"> now triggers SPA navigation
+    ```
+  </ParamField>
+</ParamField>
+
+---
+
+## `state.on(events, handler)`
+
+Subscribes to state changes for one or more keys. The handler is called whenever any of the specified keys change — including changes triggered by browser back/forward navigation.
+
+<ParamField body="events" type="string" required>
+  A space-separated string of state key names to watch.
+
+  ```js
+  state.on('search', handler)           // watch one key
+  state.on('search filter page', handler) // watch multiple keys
+  ```
+</ParamField>
+
+<ParamField body="handler" type="(changes: object) => void" required>
+  Function called with a `changes` object containing only the keys that changed and their new values. Can be `async`.
+
+  ```js
+  state.on('search filter', async (changes) => {
+    const results = await fetchResults(changes.search, changes.filter)
+    state.results = results
+  })
+  ```
+
+  The handler fires once per state update batch, even if multiple watched keys changed simultaneously.
+</ParamField>
+
+---
+
+## `state.off(events, handler)`
+
+Removes a previously registered event listener. Both `events` and `handler` must match the original `state.on()` call exactly.
+
+<ParamField body="events" type="string" required>
+  The same space-separated event string passed to `state.on()`.
+</ParamField>
+
+<ParamField body="handler" type="function" required>
+  The same handler function reference (or a function with identical source) passed to `state.on()`.
+
+  ```js
+  async function onSearch(changes) {
+    // ...
+  }
+
+  state.on('search', onSearch)
+  // later:
+  state.off('search', onSearch)
+  ```
+</ParamField>
+
+---
+
+## `state.emit(name, value)`
+
+Fires a state change event for a key that is listed in the `emit_only` config array, without saving the value to any storage backend. Useful for one-off signals that should trigger listeners but not persist.
+
+<ParamField body="name" type="string" required>
+  The state key name. Must be included in the `emit_only` array passed to `state.setup()`.
+</ParamField>
+
+<ParamField body="value" type="any" required>
+  The value to include in the `changes` object passed to listeners.
+
+  ```js
+  state.setup({ emit_only: ['toast'] })
+
+  state.on('toast', ({ toast }) => {
+    showToast(toast)
+  })
+
+  state.emit('toast', 'File saved successfully')
+  ```
+</ParamField>
+
+---
+
+## Direct Property Assignment
+
+Any state key can be read or written as a direct property on the `state` object. The Proxy intercepts the assignment and routes it through `state.set()` which determines the correct storage backend based on the `setup()` configuration.
+
+```js
+// Write
+state.view = 'dashboard'
+state.search = 'query'
+
+// Read
+const currentView = state.view
+const currentSearch = state.search
+```
+
+<Note>
+  You cannot override built-in `state` methods (`setup`, `on`, `off`, `emit`, `set`, `init`, `clear`, `data`) by assigning to them. Nuestate logs a console error and ignores the assignment.
+</Note>
+
+Nuestate automatically coerces URL and storage string values on read:
+
+- `"true"` → `true`
+- `"false"` → `false`
+- Numeric strings → `number`
+- `null` or missing keys → key is omitted from `state.data`
+
+---
+
+## `state.data`
+
+A getter that returns a plain object with all current state values merged from all storage backends. The merge order is: session storage → local storage → URL data → memory. Memory values win over URL values.
+
+```js
+const snapshot = state.data
+// { section: 'products', search: 'shoes', theme: 'dark', ... }
+```
+
+This is a computed snapshot, not a live reference. Reassigning `state.data` has no effect.
+
+---
+
+## `state.init()`
+
+Fires all registered listeners with the current URL data. Useful for initializing component state from the URL on first render without triggering a `pushState`.
+
+```js
+state.setup({ route: '/app/:section', query: ['search'] })
+state.on('section search', render)
+state.init() // triggers render with current URL values
+```
+
+---
+
+## `state.clear()`
+
+Resets all in-memory state and removes all registered listeners. Does not affect `sessionStorage` or `localStorage`. Primarily used in tests.
+
+```js
+state.clear()
+```
+
+---
+
+## URL Update Behavior
+
+Nuestate uses two different `history` methods depending on which type of state changed:
+
+| Change type | History method |
+|---|---|
+| Route parameter (`path_params`) | `history.pushState` — creates a new browser history entry |
+| Query parameter (`query`) | `history.replaceState` — updates the URL without adding a history entry |
+
+This means navigating between sections (route changes) creates navigable history, while search/filter changes (query params) update the URL without cluttering the history stack.
+
+<CardGroup cols={2}>
+  <Card title="Nuestate Overview" href="/packages/nuestate/overview">
+    Introduction to URL-first state management and the `state.setup()` storage backends.
+  </Card>
+  <Card title="Single-Page Apps" href="/concepts/single-page-apps">
+    How state management fits into Nue's SPA architecture.
+  </Card>
+</CardGroup>
